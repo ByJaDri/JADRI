@@ -24,6 +24,51 @@
   const view = { scale: 1, ox: 0, oy: 0, fit: 1 };
   let drag = null, pan = null, dirty = true, showGhost = false;
   let lastMove = 0, lastCursor = 0, lastTap = null;
+  const selected = new Set(); // piezas seleccionadas (selección múltiple)
+  let selectMode = false, boardLocked = false, band = null; // band = rectángulo de selección
+  const anims = [];           // destellos al encajar piezas: { ids, t0 }
+
+  // ---------------- Sonido (generado, sin archivos) ----------------
+  let soundOn = localStorage.getItem('jadri-sound') !== 'off';
+  let actx = null;
+  function unlockAudio() {
+    // Los navegadores solo dejan sonar audio después de que el usuario toca la página
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } }
+    if (actx.state === 'suspended') actx.resume();
+  }
+  function tone(freq, start, dur, vol, type = 'sine') {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, start);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(vol, start + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(start); o.stop(start + dur + 0.02);
+  }
+  function playSnap(mine) {
+    if (!soundOn || !actx || actx.state !== 'running') return;
+    const t = actx.currentTime, v = mine ? 0.18 : 0.07;
+    tone(520, t, 0.07, v, 'triangle');
+    tone(880, t + 0.05, 0.12, v * 0.8, 'triangle');
+  }
+  function playSolved() {
+    if (!soundOn || !actx || actx.state !== 'running') return;
+    const t = actx.currentTime;
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.12, 0.35, 0.14, 'triangle'));
+  }
+  function setSound(on) {
+    soundOn = on;
+    localStorage.setItem('jadri-sound', on ? 'on' : 'off');
+    renderSoundBtn();
+    if (on) { unlockAudio(); setTimeout(() => playSnap(true), 30); }
+    toast(on ? 'Sonido activado' : 'Sonido desactivado');
+  }
+  function renderSoundBtn() {
+    $('soundBtn').classList.toggle('off', !soundOn);
+    $('soundBtn').setAttribute('aria-pressed', String(soundOn));
+    $('soundBtn').querySelector('use').setAttribute('href', 'icons.svg#ri-' + (soundOn ? 'volume-up-line' : 'volume-mute-line'));
+  }
 
   const cv = $('cv'), ctx = cv.getContext('2d');
   const hctx = document.createElement('canvas').getContext('2d'); // para detectar clics
@@ -35,7 +80,8 @@
   function readColors() {
     const cs = getComputedStyle(document.documentElement);
     const v = name => cs.getPropertyValue(name).trim();
-    colors = { bg: v('--canvas-bg'), table: v('--table'), frameFill: v('--frame-fill'), frameStroke: v('--frame-stroke') };
+    colors = { bg: v('--canvas-bg'), table: v('--table'), frameFill: v('--frame-fill'), frameStroke: v('--frame-stroke'),
+      accent: v('--accent'), accentFill: v('--accent-fill') };
   }
   function renderThemeUI() {
     for (const b of document.querySelectorAll('[data-theme-pref]')) b.classList.toggle('on', b.dataset.themePref === T.pref);
@@ -479,7 +525,8 @@
 
   socket.on('state', async st => {
     pendingJoin = null;
-    drag = null; pan = null;
+    drag = null; pan = null; band = null; pending = null; bgTap = null;
+    selected.clear(); anims.length = 0;
     const geo = G.generate(st.spec); // misma receta = mismas piezas que el servidor
     if (geo.pieces.length !== st.pieces.length) {
       showErr('No se pudo reconstruir el rompecabezas de esta sala');
@@ -503,12 +550,14 @@
     showGhost = false;
     $('ghostBtn').classList.remove('on');
     $('ghostBtn').hidden = room.opts.noGuide || room.opts.noFrame;
+    $('imageBtn').hidden = room.opts.noGuide;
+    closeViewer(); setPreviewOpen(false);
     $('hint').textContent = IS_TOUCH
       ? 'Arrastra piezas · Arrastra el fondo para moverte · Pellizca para zoom' +
         (room.opts.rotate ? ' · Doble toque para girar' : '')
-      : 'Arrastra piezas · Arrastra el fondo para moverte · Rueda para zoom' +
-        (room.opts.rotate ? ' · Girar: clic derecho, R o doble toque' : '') + ' · Se guarda sola';
-    resize(); fitView(); renderPlayers(); updateProgress();
+      : 'Arrastra piezas · Rueda para zoom · Shift + arrastrar: seleccionar varias' +
+        (room.opts.rotate ? ' · Girar: clic derecho o R' : '') + ' · I imagen · S selección · B bloquear · M sonido';
+    resize(); fitView(); renderPlayers(); updateProgress(); renderSelection(); renderSoundBtn();
     $('solved').hidden = true;
     if (st.solvedMs != null) showSolved();
   });
@@ -540,12 +589,32 @@
     dirty = true;
   });
 
-  socket.on('update', ({ pieces, unlock }) => {
+  socket.on('update', ({ pieces, unlock, joined, by }) => {
     if (!room) return;
     applyPieces(pieces);
-    for (const g of unlock) if (!drag || drag.g !== g) locks.delete(g);
+    const dg = draggingGroups();
+    for (const g of unlock) if (!dg.has(g)) locks.delete(g);
     if (pieces.length) bringIdsToTop(new Set(pieces.map(p => p.id)));
+    if (joined && pieces.length) {
+      anims.push({ ids: pieces.slice(0, 400).map(p => p.id), t0: performance.now() });
+      playSnap(by === myId);
+    }
     updateProgress();
+    dirty = true;
+  });
+
+  socket.on('movedMany', list => {
+    if (!room) return;
+    for (const m of list) setGroupPos(room.pieces[m.id], m.x, m.y);
+    dirty = true;
+  });
+
+  socket.on('arranged', ({ pieces, by, name }) => {
+    if (!room) return;
+    applyPieces(pieces);
+    if (pieces.length) bringIdsToTop(new Set(pieces.map(p => p.id)));
+    if (by === myId) toast(pieces.length ? `Se reordenaron ${pieces.length} piezas sueltas` : 'No hay piezas sueltas para reordenar');
+    else if (pieces.length) toast(`${name} reordenó las piezas sueltas`);
     dirty = true;
   });
 
@@ -553,6 +622,7 @@
     if (!room) return;
     room.solvedMs = solvedMs;
     rememberGame(100);
+    playSolved();
     showSolved();
   });
 
@@ -643,14 +713,14 @@
       ctx.setLineDash([]);
     }
 
-    const dg = drag ? room.pieces[drag.id].g : -1;
+    const dgs = draggingGroups(), selG = selected.size ? selectedGroups() : null;
     const mine = [];
     // Solo dibujar lo que está en pantalla
     const vx0 = -view.ox / sc, vy0 = -view.oy / sc;
     const vx1 = (innerWidth - view.ox) / sc, vy1 = (innerHeight - view.oy) / sc;
     for (const id of order) {
       const p = room.pieces[id];
-      if (p.g === dg) { mine.push(p); continue; }
+      if (dgs.has(p.g)) { mine.push(p); continue; }
       if (p.x + p.rad < vx0 || p.y + p.rad < vy0 || p.x - p.rad > vx1 || p.y - p.rad > vy1) continue;
       const pc = pieceCv[id];
       pieceTransform(p.x, p.y, p.rot);
@@ -659,6 +729,10 @@
       if (by && by !== myId) {
         const pl = players.get(by);
         ctx.strokeStyle = pl ? pl.color : '#fff';
+        ctx.lineWidth = 3 / sc;
+        ctx.stroke(paths[id]);
+      } else if (selG && selG.has(p.g)) {
+        ctx.strokeStyle = colors.accent;
         ctx.lineWidth = 3 / sc;
         ctx.stroke(paths[id]);
       }
@@ -671,7 +745,33 @@
         const pc = pieceCv[p.id];
         pieceTransform(p.x, p.y, p.rot);
         ctx.drawImage(pc.cv, pc.bx0, pc.by0, pc.bw, pc.bh);
+        if (drag && drag.multi) { ctx.strokeStyle = colors.accent; ctx.lineWidth = 3 / sc; ctx.stroke(paths[p.id]); }
       }
+    }
+
+    // Destello al encajar: un contorno que crece y se desvanece
+    const tnow = performance.now();
+    for (let i = anims.length - 1; i >= 0; i--) {
+      const a = anims[i], k = (tnow - a.t0) / 550;
+      if (k >= 1) { anims.splice(i, 1); continue; }
+      ctx.strokeStyle = `rgba(255, 236, 140, ${(1 - k) * 0.95})`;
+      ctx.lineWidth = (2 + 7 * k) / sc;
+      for (const id of a.ids) { const p = room.pieces[id]; pieceTransform(p.x, p.y, p.rot); ctx.stroke(paths[id]); }
+    }
+    if (anims.length) dirty = true; // seguir animando en el siguiente cuadro
+
+    // Rectángulo de selección
+    if (band) {
+      worldTransform();
+      const x = Math.min(band.x0, band.x1), y = Math.min(band.y0, band.y1);
+      const w = Math.abs(band.x1 - band.x0), h = Math.abs(band.y1 - band.y0);
+      ctx.fillStyle = colors.accentFill;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = colors.accent;
+      ctx.lineWidth = 1.5 / sc;
+      ctx.setLineDash([6 / sc, 4 / sc]);
+      ctx.strokeRect(x, y, w, h);
+      ctx.setLineDash([]);
     }
 
     // Cursores de los demás
@@ -722,12 +822,94 @@
 
   // Girar el grupo que estoy arrastrando (se ve al instante y se avisa al servidor)
   function rotateDragged() {
-    if (!drag || !room.opts.rotate) return;
+    if (!drag || drag.multi || !room.opts.rotate) return;
     const p = room.pieces[drag.id];
     rotateGroupLocal(p);
     socket.emit('rotate', { id: p.id });
     dirty = true;
   }
+
+  // ---- Selección múltiple (se guardan piezas; su grupo se calcula al momento) ----
+  const lockedByOther = g => { const by = locks.get(g); return by && by !== myId; };
+  function selectedGroups() {
+    const gs = new Set();
+    for (const id of selected) gs.add(room.pieces[id].g);
+    return gs;
+  }
+  function toggleSelect(p) {
+    const g = p.g;
+    if (selectedGroups().has(g)) { for (const id of [...selected]) if (room.pieces[id].g === g) selected.delete(id); }
+    else selected.add(p.id);
+    renderSelection();
+  }
+  function clearSelection() {
+    if (!selected.size) return;
+    selected.clear();
+    renderSelection();
+  }
+  function renderSelection() {
+    const n = room ? selectedGroups().size : 0;
+    $('selCount').hidden = n === 0;
+    $('selCount').textContent = n;
+    dirty = true;
+  }
+  function setSelectMode(on) {
+    selectMode = on;
+    $('selectBtn').classList.toggle('on', on);
+    $('selectBtn').setAttribute('aria-pressed', String(on));
+    if (!on) clearSelection();
+    toast(on ? (IS_TOUCH ? 'Selección: toca piezas o arrastra un rectángulo' : 'Selección: haz clic en piezas o arrastra un rectángulo')
+             : 'Selección múltiple desactivada');
+    dirty = true;
+  }
+  function setBoardLocked(on) {
+    boardLocked = on;
+    $('lockBtn').classList.toggle('on', on);
+    $('lockBtn').setAttribute('aria-pressed', String(on));
+    $('lockBtn').querySelector('use').setAttribute('href', 'icons.svg#ri-' + (on ? 'lock-line' : 'lock-unlock-line'));
+    toast(on ? 'Tablero bloqueado: no se mueve ni hace zoom' : 'Tablero desbloqueado');
+  }
+
+  // Empieza a arrastrar `p` (y, si multi, todos los grupos seleccionados)
+  function startDrag(p, wx, wy, e, multi) {
+    let reps = [p.id];
+    if (multi) {
+      const seen = new Set([p.g]);
+      for (const id of selected) {
+        const q = room.pieces[id];
+        if (seen.has(q.g) || lockedByOther(q.g)) continue;
+        seen.add(q.g);
+        reps.push(q.id);
+      }
+    }
+    multi = reps.length > 1;
+    drag = {
+      id: p.id, g: p.g, multi, sx: e.clientX, sy: e.clientY, t: performance.now(),
+      groups: reps.map(id => ({ id, offX: wx - room.pieces[id].x, offY: wy - room.pieces[id].y })),
+    };
+    const gs = new Set(reps.map(id => room.pieces[id].g));
+    for (const g of gs) locks.set(g, myId);
+    bringIdsToTop(new Set(room.pieces.filter(q => gs.has(q.g)).map(q => q.id)));
+    dirty = true;
+    if (!multi) {
+      const g = p.g;
+      socket.emit('grab', { id: p.id }, res => {
+        if (res.ok) return;
+        if (drag && drag.id === p.id) drag = null;
+        if (res.by) locks.set(g, res.by); else locks.delete(g);
+        applyPieces(res.pieces);
+        dirty = true;
+      });
+    } else {
+      socket.emit('grabMany', { ids: reps }, ({ granted }) => {
+        const ok = new Set(granted);
+        for (const id of reps) if (!ok.has(id)) locks.delete(room.pieces[id].g);
+        if (drag) drag.groups = drag.groups.filter(gr => ok.has(gr.id));
+        dirty = true;
+      });
+    }
+  }
+  const draggingGroups = () => new Set(drag ? drag.groups.map(gr => room.pieces[gr.id].g) : []);
 
   cv.addEventListener('contextmenu', e => e.preventDefault());
   // Clic derecho (también funciona mientras se arrastra con el izquierdo)
@@ -737,12 +919,20 @@
     const [wx, wy] = toWorld(e);
     requestRotate(pieceAt(wx, wy));
   });
+  // Atajos: R girar · S selección múltiple · B bloquear tablero · M sonido · Esc quitar selección
   addEventListener('keydown', e => {
-    if (!room || e.target.tagName === 'INPUT') return;
-    if (e.key === 'r' || e.key === 'R') {
+    if (!room || $('game').hidden || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!vw.hidden) { if (e.key === 'Escape') closeViewer(); return; }
+    const k = e.key.toLowerCase();
+    if (k === 'r') {
       if (drag) rotateDragged();
       else if (lastHover) requestRotate(lastHover);
-    }
+    } else if (k === 's') setSelectMode(!selectMode);
+    else if (k === 'b') setBoardLocked(!boardLocked);
+    else if (k === 'm') setSound(!soundOn);
+    else if (k === 'i') setPreviewOpen(pv.hidden);
+    else if (e.key === 'Escape') { band = null; clearSelection(); }
   });
   let lastHover = null;
 
@@ -755,7 +945,7 @@
   };
   function startPinch() {
     if (drag) endPointer(null); // soltar la pieza que se estaba arrastrando
-    pan = null;
+    pan = null; band = null; pending = null; bgTap = null;
     const r = cv.getBoundingClientRect(), i = pinchInfo();
     pinch = { d0: i.d, s0: view.scale, mx0: i.mx - r.left, my0: i.my - r.top, ox0: view.ox, oy0: view.oy };
   }
@@ -771,39 +961,40 @@
     dirty = true;
   }
 
+  let pending = null; // pieza tocada en modo selección: toque = (des)seleccionar, arrastre = mover
+  let bgTap = null;   // toque en el fondo: si no se mueve, quita la selección
   const capture = e => { try { cv.setPointerCapture(e.pointerId); } catch {} };
   cv.addEventListener('pointerdown', e => {
     if (!room || e.button !== 0) return;
+    unlockAudio();
     if (e.pointerType === 'touch') {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (touches.size === 2) { capture(e); return startPinch(); }
+      if (touches.size === 2) {
+        if (boardLocked) return; // tablero bloqueado: sin zoom
+        capture(e); return startPinch();
+      }
       if (touches.size > 2 || pinch) return;
     }
     const [wx, wy] = toWorld(e);
     const p = pieceAt(wx, wy);
+    const sel = selectMode || e.shiftKey || e.ctrlKey || e.metaKey;
     capture(e);
     if (p) {
-      const by = locks.get(p.g);
-      if (by && by !== myId) {
-        const pl = players.get(by);
+      if (lockedByOther(p.g)) {
+        const pl = players.get(locks.get(p.g));
         toast((pl ? pl.name : 'Alguien') + ' está moviendo esa pieza');
         return;
       }
-      const g = p.g;
-      drag = { id: p.id, g, offX: wx - p.x, offY: wy - p.y, sx: e.clientX, sy: e.clientY, t: performance.now() };
-      locks.set(g, myId);
-      bringToTop(g);
-      dirty = true;
-      socket.emit('grab', { id: p.id }, res => {
-        if (res.ok) return;
-        if (drag && drag.id === p.id) drag = null;
-        if (res.by) locks.set(g, res.by); else locks.delete(g);
-        applyPieces(res.pieces);
-        dirty = true;
-      });
+      if (sel) { pending = { id: p.id, wx, wy, sx: e.clientX, sy: e.clientY }; return; }
+      startDrag(p, wx, wy, e, selectedGroups().has(p.g));
+    } else if (sel) {
+      band = { x0: wx, y0: wy, x1: wx, y1: wy, add: e.shiftKey || e.ctrlKey || e.metaKey || selectMode };
     } else {
-      pan = { x: e.clientX, y: e.clientY, ox: view.ox, oy: view.oy };
-      cv.style.cursor = 'grabbing';
+      bgTap = { x: e.clientX, y: e.clientY };
+      if (!boardLocked) {
+        pan = { x: e.clientX, y: e.clientY, ox: view.ox, oy: view.oy };
+        cv.style.cursor = 'grabbing';
+      }
     }
   });
 
@@ -813,21 +1004,36 @@
     if (pinch) { if (touches.size >= 2) movePinch(); return; }
     const [wx, wy] = toWorld(e);
     const now = performance.now();
+    if (pending && Math.hypot(e.clientX - pending.sx, e.clientY - pending.sy) > 6) {
+      // En modo selección, arrastrar una pieza la agrega y mueve toda la selección
+      const p = room.pieces[pending.id];
+      if (!selectedGroups().has(p.g)) { selected.add(p.id); renderSelection(); }
+      startDrag(p, pending.wx, pending.wy, e, true);
+      pending = null;
+    }
     if (drag) {
-      const p = room.pieces[drag.id];
-      setGroupPos(p, wx - drag.offX, wy - drag.offY);
-      dirty = true;
-      if (now - lastMove > 33) {
-        lastMove = now;
-        socket.emit('move', { id: p.id, x: p.x, y: p.y });
+      const moves = [];
+      for (const gr of drag.groups) {
+        const p = room.pieces[gr.id];
+        setGroupPos(p, wx - gr.offX, wy - gr.offY);
+        moves.push({ id: p.id, x: p.x, y: p.y });
       }
+      dirty = true;
+      if (now - lastMove > 33 && moves.length) {
+        lastMove = now;
+        if (drag.multi) socket.emit('moveMany', { moves });
+        else socket.emit('move', moves[0]);
+      }
+    } else if (band) {
+      band.x1 = wx; band.y1 = wy;
+      dirty = true;
     } else if (pan) {
       view.ox = pan.ox + (e.clientX - pan.x);
       view.oy = pan.oy + (e.clientY - pan.y);
       dirty = true;
-    } else {
+    } else if (!pending) {
       lastHover = pieceAt(wx, wy);
-      cv.style.cursor = lastHover ? 'grab' : 'default';
+      cv.style.cursor = lastHover ? 'grab' : (selectMode ? 'crosshair' : 'default');
     }
     if (now - lastCursor > 50) {
       lastCursor = now;
@@ -837,12 +1043,14 @@
 
   function endPointer(e) {
     if (drag) {
-      const p = room.pieces[drag.id];
-      socket.emit('drop', { id: p.id, x: p.x, y: p.y });
+      const moves = drag.groups.map(gr => { const p = room.pieces[gr.id]; return { id: p.id, x: p.x, y: p.y }; });
+      if (drag.multi) socket.emit('dropMany', { moves });
+      else if (moves.length) socket.emit('drop', moves[0]);
       // Doble toque sin mover = girar (útil en celulares)
       const now = performance.now();
-      const isTap = e && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && now - drag.t < 300;
+      const isTap = !drag.multi && e && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && now - drag.t < 300;
       if (isTap && room.opts.rotate) {
+        const p = room.pieces[drag.id];
         if (lastTap && lastTap.g === p.g && now - lastTap.t < 400) {
           socket.emit('rotate', { id: p.id });
           lastTap = null;
@@ -853,6 +1061,21 @@
       drag = null;
       dirty = true;
     }
+    if (pending) { if (e) toggleSelect(room.pieces[pending.id]); pending = null; }
+    if (band) {
+      // Agregar a la selección las piezas cuyo centro quedó dentro del rectángulo
+      const x0 = Math.min(band.x0, band.x1), x1 = Math.max(band.x0, band.x1);
+      const y0 = Math.min(band.y0, band.y1), y1 = Math.max(band.y0, band.y1);
+      const gs = selectedGroups();
+      if (e) for (const p of room.pieces) {
+        if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1 || gs.has(p.g) || lockedByOther(p.g)) continue;
+        gs.add(p.g); selected.add(p.id);
+      }
+      band = null;
+      renderSelection();
+    }
+    if (bgTap && e && Math.hypot(e.clientX - bgTap.x, e.clientY - bgTap.y) < 6) clearSelection();
+    bgTap = null;
     if (pan) { pan = null; cv.style.cursor = 'default'; }
   }
   function liftPointer(e, cancelled) {
@@ -870,6 +1093,7 @@
   cv.addEventListener('wheel', e => {
     if (!room) return;
     e.preventDefault();
+    if (boardLocked) return; // tablero bloqueado: sin zoom
     const k = Math.exp(-e.deltaY * 0.0015);
     // Zoom máximo: que una pieza se vea de ~180 px en pantalla
     const maxScale = Math.max(view.fit * 5, 180 / room.s);
@@ -881,6 +1105,150 @@
     view.scale = ns;
     dirty = true;
   }, { passive: false });
+
+  // ---------------- Imagen de referencia: ventanita flotante y vista ampliada ----------------
+  const pv = $('preview'), pvCv = $('pvCv'), vw = $('viewer'), vwCv = $('vwCv');
+  let pvMoved = false;
+  const canSeeImage = () => room && !room.opts.noGuide; // en "Sin pistas" no hay imagen guía
+
+  function drawContain(canvas) {
+    const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h || !img) return;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const c = canvas.getContext('2d');
+    const k = Math.min(w / img.width, h / img.height);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k);
+  }
+  function setPreviewOpen(open) {
+    if (open && !canSeeImage()) return;
+    pv.hidden = !open;
+    $('imageBtn').classList.toggle('on', open);
+    $('imageBtn').setAttribute('aria-pressed', String(open));
+    if (open) {
+      if (!pvMoved) { pv.style.left = ''; pv.style.right = ''; pv.style.top = (Math.round($('hud').getBoundingClientRect().bottom) + 10) + 'px'; }
+      keepPreviewInside();
+      drawContain(pvCv);
+    }
+  }
+  function keepPreviewInside() {
+    if (pv.hidden || !pvMoved) return;
+    const r = pv.getBoundingClientRect();
+    pv.style.left = clamp(r.left, 0, Math.max(0, innerWidth - r.width)) + 'px';
+    pv.style.top = clamp(r.top, 0, Math.max(0, innerHeight - 40)) + 'px';
+  }
+  // Redibujar al cambiar de tamaño (la esquina de la ventanita se puede arrastrar)
+  new ResizeObserver(() => { if (!pv.hidden) drawContain(pvCv); }).observe(pv);
+  addEventListener('resize', () => { keepPreviewInside(); if (!vw.hidden) { resizeViewer(); } });
+
+  // Mover la ventanita arrastrando su barra
+  let pvDrag = null;
+  $('pvHead').addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    const r = pv.getBoundingClientRect();
+    pvDrag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    try { $('pvHead').setPointerCapture(e.pointerId); } catch {}
+  });
+  $('pvHead').addEventListener('pointermove', e => {
+    if (!pvDrag) return;
+    pvMoved = true;
+    pv.style.right = 'auto';
+    pv.style.left = clamp(e.clientX - pvDrag.dx, 0, innerWidth - pv.offsetWidth) + 'px';
+    pv.style.top = clamp(e.clientY - pvDrag.dy, 0, innerHeight - 40) + 'px';
+  });
+  const endPvDrag = () => { pvDrag = null; };
+  $('pvHead').addEventListener('pointerup', endPvDrag);
+  $('pvHead').addEventListener('pointercancel', endPvDrag);
+
+  // ---- Vista ampliada: rueda o pellizco para zoom, arrastrar para moverse, doble clic/toque para acercar ----
+  const vz = { s: 1, ox: 0, oy: 0, fit: 1 };
+  const vwPtrs = new Map();
+  let vwPan = null, vwPinch = null, vwLastTap = 0;
+  function drawViewer() {
+    const dpr = devicePixelRatio || 1, c = vwCv.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, vwCv.width, vwCv.height);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(img, vz.ox, vz.oy, img.width * vz.s, img.height * vz.s);
+  }
+  function fitViewer() {
+    const w = innerWidth, h = innerHeight - 80;
+    vz.fit = Math.min(w / img.width, h / img.height) * 0.95;
+    vz.s = vz.fit;
+    vz.ox = (w - img.width * vz.s) / 2;
+    vz.oy = (h - img.height * vz.s) / 2 + 10;
+    drawViewer();
+  }
+  function resizeViewer() {
+    const dpr = devicePixelRatio || 1;
+    vwCv.width = Math.round(innerWidth * dpr); vwCv.height = Math.round(innerHeight * dpr);
+    fitViewer();
+  }
+  function zoomViewer(ns, mx, my) {
+    ns = clamp(ns, vz.fit * 0.8, Math.max(vz.fit * 12, 4));
+    vz.ox = mx - (mx - vz.ox) * ns / vz.s;
+    vz.oy = my - (my - vz.oy) * ns / vz.s;
+    vz.s = ns;
+    drawViewer();
+  }
+  function openViewer() {
+    if (!canSeeImage()) return;
+    vw.hidden = false;
+    resizeViewer();
+  }
+  const closeViewer = () => { vw.hidden = true; vwPtrs.clear(); vwPan = vwPinch = null; };
+
+  vwCv.addEventListener('wheel', e => { e.preventDefault(); zoomViewer(vz.s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+  vwCv.addEventListener('pointerdown', e => {
+    vwPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { vwCv.setPointerCapture(e.pointerId); } catch {}
+    if (vwPtrs.size === 2) {
+      const [a, b] = [...vwPtrs.values()];
+      vwPinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: vz.s };
+      vwPan = null;
+      return;
+    }
+    // Doble clic / doble toque: acercar ahí (o volver a la vista completa)
+    const now = performance.now();
+    if (now - vwLastTap < 300) {
+      vwLastTap = 0;
+      if (vz.s > vz.fit * 1.5) fitViewer(); else zoomViewer(vz.fit * 3, e.clientX, e.clientY);
+      return;
+    }
+    vwLastTap = now;
+    vwPan = { x: e.clientX, y: e.clientY, ox: vz.ox, oy: vz.oy };
+    vwCv.style.cursor = 'grabbing';
+  });
+  vwCv.addEventListener('pointermove', e => {
+    if (!vwPtrs.has(e.pointerId)) return;
+    vwPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (vwPinch && vwPtrs.size >= 2) {
+      const [a, b] = [...vwPtrs.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      zoomViewer(vwPinch.s0 * d / vwPinch.d0, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    } else if (vwPan) {
+      vz.ox = vwPan.ox + e.clientX - vwPan.x;
+      vz.oy = vwPan.oy + e.clientY - vwPan.y;
+      drawViewer();
+    }
+  });
+  const vwUp = e => {
+    vwPtrs.delete(e.pointerId);
+    if (vwPtrs.size < 2) vwPinch = null;
+    if (vwPtrs.size === 0) { vwPan = null; vwCv.style.cursor = 'grab'; }
+  };
+  vwCv.addEventListener('pointerup', vwUp);
+  vwCv.addEventListener('pointercancel', vwUp);
+  $('vwIn').onclick = () => zoomViewer(vz.s * 1.5, innerWidth / 2, innerHeight / 2);
+  $('vwOut').onclick = () => zoomViewer(vz.s / 1.5, innerWidth / 2, innerHeight / 2);
+  $('vwFit').onclick = fitViewer;
+  $('vwClose').onclick = closeViewer;
+  $('pvExpand').onclick = openViewer;
+  pvCv.onclick = openViewer;
+  $('pvClose').onclick = () => setPreviewOpen(false);
+  $('imageBtn').onclick = () => setPreviewOpen(pv.hidden);
 
   // ---------------- Botones del HUD ----------------
   // En celulares abre el menú de compartir del sistema (WhatsApp, Messenger…); en computadora copia el enlace
@@ -909,6 +1277,10 @@
     dirty = true;
   };
   $('fitBtn').onclick = fitView;
+  $('arrangeBtn').onclick = () => { unlockAudio(); socket.emit('arrange'); };
+  $('selectBtn').onclick = () => setSelectMode(!selectMode);
+  $('lockBtn').onclick = () => setBoardLocked(!boardLocked);
+  $('soundBtn').onclick = () => setSound(!soundOn);
   $('againBtn').onclick = () => { location.href = '/'; };
   $('exitBtn').onclick = () => { location.href = '/'; };
   $('closeSolved').onclick = () => { $('solved').hidden = true; };

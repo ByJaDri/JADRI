@@ -88,7 +88,7 @@ function buildRoom(code, spec, opts, image, geo) {
   return {
     code, spec, opts, image, W: geo.W, H: geo.H, s: geo.s, world, frame,
     // c = centro de la pieza en la imagen armada, nb = vecinas, x/y = centro en la mesa
-    pieces: geo.pieces.map(gp => ({ id: gp.id, c: gp.c, nb: gp.nb, rad: gp.rad, x: 0, y: 0, rot: 0, g: gp.id })),
+    pieces: geo.pieces.map(gp => ({ id: gp.id, c: gp.c, nb: gp.nb, rad: gp.rad, border: gp.border, x: 0, y: 0, rot: 0, g: gp.id })),
     locks: new Map(),   // grupo -> socket.id
     players: new Map(), // socket.id -> { id, name, color }
     playedMs: 0,        // tiempo jugado acumulado (solo cuenta con alguien en la sala)
@@ -97,6 +97,7 @@ function buildRoom(code, spec, opts, image, geo) {
     createdAt: Date.now(),
     emptySince: null,
     saveTimer: null,
+    lastArrange: 0,
   };
 }
 
@@ -214,7 +215,9 @@ function rotateGroup(room, piece) {
 function snap(room, g) {
   const th = room.s * 0.3;
   const changed = new Set();
+  let joined = false;
   let members = room.pieces.filter(p => p.g === g);
+  if (!members.length) return { g, changed, joined }; // el grupo ya se unió a otro
   members.forEach(m => changed.add(m.id)); // el grupo soltado siempre cambió
   let merged = true;
   while (merged) {
@@ -234,7 +237,7 @@ function snap(room, g) {
           for (const m of mover) { m.x += dx; m.y += dy; m.g = newG; changed.add(m.id); }
           g = newG;
           members = stay.concat(mover);
-          merged = true;
+          merged = joined = true;
           break outer;
         }
       }
@@ -247,20 +250,29 @@ function snap(room, g) {
     const dy = room.frame.y + p.c[1] - p.y;
     if ((Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) && Math.abs(dx) < th && Math.abs(dy) < th) {
       for (const m of members) { m.x += dx; m.y += dy; changed.add(m.id); }
+      joined = true;
     }
   }
-  return { g, changed };
+  return { g, changed, joined };
 }
 
-// Después de soltar o girar: encajar, avisar a todos y revisar si se completó
-function settle(room, g, unlock) {
-  const res = snap(room, g);
-  const list = [...res.changed].map(i => {
+// Después de soltar o girar: encajar, avisar a todos y revisar si se completó.
+// `gs` son los grupos que se soltaron (pueden ser varios con la selección múltiple).
+function settleGroups(room, gs, unlock, by) {
+  const changed = new Set();
+  let joined = false;
+  for (const g of gs) {
+    const res = snap(room, g);
+    res.changed.forEach(i => changed.add(i));
+    if (res.joined) joined = true;
+  }
+  const list = [...changed].map(i => {
     const q = room.pieces[i];
     return { id: q.id, x: r1(q.x), y: r1(q.y), r: q.rot, g: q.g };
   });
-  io.to(room.code).emit('update', { pieces: list, unlock });
-  if (room.solvedMs == null && room.pieces.every(q => q.g === res.g)) {
+  io.to(room.code).emit('update', { pieces: list, unlock, joined, by });
+  const g0 = room.pieces[0].g;
+  if (room.solvedMs == null && room.pieces.every(q => q.g === g0)) {
     room.solvedMs = playedMs(room);
     room.playedMs = room.solvedMs;
     room.activeSince = null;
@@ -269,6 +281,56 @@ function settle(room, g, unlock) {
   } else {
     scheduleSave(room);
   }
+}
+const settle = (room, g, unlock, by) => settleGroups(room, [g], unlock, by);
+
+// Reacomoda las piezas sueltas (que no están unidas a nada ni en su lugar) en filas
+// alrededor del marco: primero las del borde, más cerca del marco, y luego las demás.
+function arrangeLoose(room) {
+  const { s, world, frame, W, H } = room;
+  const size = new Map();
+  for (const p of room.pieces) size.set(p.g, (size.get(p.g) || 0) + 1);
+  const placed = p => !room.opts.noFrame && p.rot === 0 &&
+    Math.abs(p.x - (frame.x + p.c[0])) < 0.5 && Math.abs(p.y - (frame.y + p.c[1])) < 0.5;
+  const loose = [], fixed = [];
+  for (const p of room.pieces) {
+    if (size.get(p.g) === 1 && !room.locks.has(p.g) && !placed(p)) loose.push(p); else fixed.push(p);
+  }
+  if (!loose.length) return [];
+  loose.sort((a, b) => (b.border - a.border) || (a.y - b.y) || (a.x - b.x));
+
+  let cell = s * (room.spec.edges === 'straight' ? 1.25 : 1.6);
+  let spots = [];
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const cols = Math.floor(world.w / cell), rows = Math.floor(world.h / cell);
+    const blocked = new Set();
+    // Celdas ocupadas por grupos ya armados, piezas en el marco o que alguien arrastra
+    for (const q of fixed) {
+      const r = q.rad * 0.8;
+      for (let i = Math.floor((q.x - r) / cell); i <= Math.floor((q.x + r) / cell); i++)
+        for (let j = Math.floor((q.y - r) / cell); j <= Math.floor((q.y + r) / cell); j++) blocked.add(i + ',' + j);
+    }
+    const m = cell * 0.6; // separación del marco
+    spots = [];
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const x = (i + 0.5) * cell, y = (j + 0.5) * cell;
+      if (blocked.has(i + ',' + j)) continue;
+      if (x > frame.x - m && x < frame.x + W + m && y > frame.y - m && y < frame.y + H + m) continue;
+      const dx = Math.max(frame.x - x, 0, x - (frame.x + W)), dy = Math.max(frame.y - y, 0, y - (frame.y + H));
+      spots.push({ x, y, d: Math.hypot(dx, dy) });
+    }
+    if (spots.length >= loose.length) break;
+    cell *= 0.88; // no caben: juntar un poco más
+  }
+  spots.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
+  const moved = [];
+  loose.forEach((p, k) => {
+    const sp = spots[k];
+    if (!sp) return; // no hay lugar: se queda donde está
+    p.x = sp.x; p.y = sp.y;
+    moved.push({ id: p.id, x: r1(p.x), y: r1(p.y), r: p.rot, g: p.g });
+  });
+  return moved;
 }
 
 // ---------------- Conexiones ----------------
@@ -343,7 +405,60 @@ io.on('connection', socket => {
     const oldG = p.g;
     setGroupPos(room, p, x, y);
     room.locks.delete(oldG);
-    settle(room, oldG, [oldG]);
+    settle(room, oldG, [oldG], socket.id);
+  });
+
+  // ---- Selección múltiple: tomar, mover y soltar varios grupos a la vez ----
+  const ids = v => (Array.isArray(v) ? v.slice(0, MAX_REAL_PIECES) : []);
+  socket.on('grabMany', ({ ids: list } = {}, ack) => {
+    if (!room || typeof ack !== 'function') return;
+    const granted = [], seen = new Set();
+    for (const id of ids(list)) {
+      const p = room.pieces[id];
+      if (!p || seen.has(p.g)) continue;
+      seen.add(p.g);
+      const owner = room.locks.get(p.g);
+      if (owner && owner !== socket.id) continue;
+      room.locks.set(p.g, socket.id);
+      granted.push(p.id);
+      io.to(room.code).emit('locked', { g: p.g, by: socket.id });
+    }
+    ack({ granted });
+  });
+
+  socket.on('moveMany', ({ moves } = {}) => {
+    if (!room || !Array.isArray(moves)) return;
+    const out = [];
+    for (const m of moves.slice(0, MAX_REAL_PIECES)) {
+      const p = m && room.pieces[m.id];
+      if (!p || room.locks.get(p.g) !== socket.id) continue;
+      setGroupPos(room, p, m.x, m.y);
+      out.push({ id: p.id, x: r1(p.x), y: r1(p.y) });
+    }
+    if (out.length) socket.to(room.code).volatile.emit('movedMany', out);
+  });
+
+  socket.on('dropMany', ({ moves } = {}) => {
+    if (!room || !Array.isArray(moves)) return;
+    const gs = [];
+    for (const m of moves.slice(0, MAX_REAL_PIECES)) {
+      const p = m && room.pieces[m.id];
+      if (!p || room.locks.get(p.g) !== socket.id) continue;
+      setGroupPos(room, p, m.x, m.y);
+      gs.push(p.g);
+    }
+    for (const g of gs) room.locks.delete(g);
+    if (gs.length) settleGroups(room, gs, gs, socket.id);
+  });
+
+  // ---- Reordenar las piezas sueltas ----
+  socket.on('arrange', () => {
+    if (!room || Date.now() - room.lastArrange < 1500) return;
+    room.lastArrange = Date.now();
+    const moved = arrangeLoose(room);
+    const pl = room.players.get(socket.id);
+    io.to(room.code).emit('arranged', { pieces: moved, by: socket.id, name: pl ? pl.name : 'Alguien' });
+    if (moved.length) scheduleSave(room);
   });
 
   socket.on('rotate', ({ id } = {}) => {
@@ -357,7 +472,7 @@ io.on('connection', socket => {
       // Lo está arrastrando: él ya lo giró en su pantalla, avisar a los demás
       socket.to(room.code).emit('rotated', { id, x: p.x, y: p.y, r: p.rot });
     } else {
-      settle(room, p.g, []);
+      settle(room, p.g, [], socket.id);
     }
   });
 

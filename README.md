@@ -32,6 +32,16 @@ El proyecto ya trae `railway.json` (arranque y chequeo de salud) y detecta solo 
 - **Bordes:** Pestañas, Ondas o Rectos (sin pistas por la forma).
 - **Modo de armado:** Normal, Giradas (girar con clic derecho, tecla R o doble toque), Sin pistas (sin imagen guía ni marco) o Extremo (giradas y sin pistas).
 
+## Herramientas en la partida
+
+Barra a la izquierda (abajo en celulares):
+
+- **Imagen de referencia (I):** ventanita flotante con la imagen; se mueve arrastrando su barra y se agranda por la esquina. Al tocarla se abre ampliada para hacer zoom (rueda, pellizco o doble clic) y moverse. No aparece en los modos sin pistas.
+- **Reordenar piezas sueltas:** acomoda en filas alrededor del marco las piezas que no están unidas a nada; las del borde quedan más cerca.
+- **Selección múltiple (S):** toca o haz clic en varias piezas, o arrastra un rectángulo, y muévelas juntas. En computadora también funciona Shift + clic / Shift + arrastrar. Esc quita la selección.
+- **Bloquear tablero (B):** la vista ya no se mueve ni hace zoom (para no moverla por accidente).
+- **Sonido (M):** sonido al encajar piezas y al completar el rompecabezas. Al encajar, las piezas también destellan.
+
 La geometría está en `public/geometry.js` y la usan tanto el servidor como el navegador: con la misma "receta" (forma, bordes, cantidad, semilla) los dos generan exactamente las mismas piezas.
 
 ## Partidas guardadas

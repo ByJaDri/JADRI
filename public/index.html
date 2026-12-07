@@ -173,6 +173,32 @@
       <button id="fitBtn" title="Ver toda la mesa"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-fullscreen-line"/></svg><span class="lbl"> Centrar</span></button>
       <button id="exitBtn" title="Volver al inicio (la partida queda guardada)"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-logout-box-r-line"/></svg><span class="lbl"> Salir</span></button>
     </div>
+    <div id="tools" role="toolbar" aria-label="Herramientas">
+      <button id="imageBtn" title="Imagen de referencia (I)" aria-label="Imagen de referencia" aria-pressed="false"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-picture-in-picture-2-line"/></svg></button>
+      <button id="arrangeBtn" title="Reordenar piezas sueltas" aria-label="Reordenar piezas sueltas"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-layout-grid-line"/></svg></button>
+      <button id="selectBtn" title="Selección múltiple (S)" aria-label="Selección múltiple" aria-pressed="false"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-checkbox-multiple-line"/></svg><span id="selCount" class="badge" hidden></span></button>
+      <button id="lockBtn" title="Bloquear tablero (B)" aria-label="Bloquear tablero" aria-pressed="false"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-lock-unlock-line"/></svg></button>
+      <button id="soundBtn" title="Sonido (M)" aria-label="Sonido" aria-pressed="true"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-volume-up-line"/></svg></button>
+    </div>
+    <!-- Imagen de referencia en una ventanita flotante (se arrastra por la barra y se cambia de tamaño por la esquina) -->
+    <div id="preview" hidden>
+      <div class="pv-head" id="pvHead">
+        <span>Imagen</span>
+        <button id="pvExpand" title="Ampliar para ver con detalle" aria-label="Ampliar"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-expand-diagonal-line"/></svg></button>
+        <button id="pvClose" title="Cerrar (I)" aria-label="Cerrar"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-close-line"/></svg></button>
+      </div>
+      <canvas id="pvCv" title="Clic para ampliar"></canvas>
+    </div>
+    <!-- Imagen ampliada a pantalla completa con zoom -->
+    <div id="viewer" hidden>
+      <canvas id="vwCv"></canvas>
+      <div class="vw-bar">
+        <button id="vwOut" title="Alejar" aria-label="Alejar"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-zoom-out-line"/></svg></button>
+        <button id="vwFit" title="Ver completa" aria-label="Ver completa"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-fullscreen-line"/></svg></button>
+        <button id="vwIn" title="Acercar" aria-label="Acercar"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-zoom-in-line"/></svg></button>
+        <button id="vwClose" title="Cerrar (Esc)" aria-label="Cerrar"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-close-line"/></svg></button>
+      </div>
+    </div>
     <div id="hint"></div>
     <div id="solved" hidden>
       <div class="card">

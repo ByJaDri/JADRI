@@ -308,13 +308,16 @@
     const pieces = polys.map((pl, id) => {
       const c = centroid(pl.pts);
       const nb = [];
+      let border = false; // la pieza toca el borde del rompecabezas
       pl.nb.forEach((L, k) => {
         const a = pl.pts[k], b = pl.pts[(k + 1) % pl.pts.length];
-        if (L >= 0 && Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-3 && !nb.includes(L)) nb.push(L);
+        const long = Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-3;
+        if (L >= 0 && long && !nb.includes(L)) nb.push(L);
+        if (L < 0 && long) border = true;
       });
       let rad = 0;
       for (const p of pl.pts) rad = Math.max(rad, Math.hypot(p[0] - c[0], p[1] - c[1]));
-      return { id, c, nb, rad: rad + extra };
+      return { id, c, nb, rad: rad + extra, border };
     });
 
     if (!noPaths) buildPaths(pieces, polys, edges, s, edgeRng);
