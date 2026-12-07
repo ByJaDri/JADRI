@@ -105,12 +105,49 @@
 
   // ---------------- Lobby ----------------
   const params = new URLSearchParams(location.search);
+  // ---- Apodos al azar (cada quien puede escribir el suyo) ----
+  const NICK = {
+    es: {
+      a: ['Panda', 'Zorro', 'Búho', 'Tigre', 'Koala', 'Delfín', 'Halcón', 'Lince', 'Mapache', 'Pingüino', 'Gato', 'Lobo',
+        'Colibrí', 'Tucán', 'Jaguar', 'Nutria', 'Erizo', 'Castor', 'Ajolote', 'Quetzal', 'Oso', 'Conejo', 'Pulpo', 'Camaleón'],
+      // adjetivos que no cambian con el género, para que siempre suene bien
+      b: ['Veloz', 'Feliz', 'Audaz', 'Valiente', 'Brillante', 'Elegante', 'Ágil', 'Tenaz', 'Genial', 'Paciente', 'Sabio',
+        'Azul', 'Verde', 'Dorado', 'Cósmico', 'Lunar', 'Solar', 'Turquesa', 'Gigante', 'Curioso', 'Leal', 'Noble'],
+      join: (a, b) => `${a} ${b}`,
+    },
+    en: {
+      a: ['Panda', 'Fox', 'Owl', 'Tiger', 'Koala', 'Dolphin', 'Falcon', 'Lynx', 'Raccoon', 'Penguin', 'Cat', 'Wolf',
+        'Hummingbird', 'Toucan', 'Jaguar', 'Otter', 'Hedgehog', 'Beaver', 'Axolotl', 'Bear', 'Bunny', 'Octopus'],
+      b: ['Swift', 'Happy', 'Bold', 'Brave', 'Bright', 'Clever', 'Nimble', 'Lucky', 'Cosmic', 'Golden', 'Blue', 'Green',
+        'Lunar', 'Solar', 'Mighty', 'Curious', 'Gentle', 'Sunny', 'Witty', 'Calm', 'Jolly', 'Noble'],
+      join: (a, b) => `${b} ${a}`,
+    },
+  };
+  const pickOne = list => list[Math.floor(Math.random() * list.length)];
+  function randomNick() {
+    const L = NICK[I.lang] || NICK.es;
+    for (;;) { // el campo admite 16 caracteres
+      const n = L.join(pickOne(L.a), pickOne(L.b));
+      if (n.length <= 16 && n !== $('name').value) return n;
+    }
+  }
+  // autoNick: el nombre del campo es un apodo generado (se traduce si cambias de idioma)
+  let autoNick = localStorage.getItem('jadri-name-auto') === '1';
   $('name').value = localStorage.getItem('jadri-name') || '';
+  if (!$('name').value) { $('name').value = randomNick(); autoNick = true; }
+  $('name').addEventListener('input', () => { autoNick = false; });
+  $('diceBtn').onclick = () => {
+    $('name').value = randomNick();
+    autoNick = true;
+    $('diceBtn').classList.toggle('roll');
+  };
   if (params.get('sala')) { $('code').value = params.get('sala').toUpperCase(); $('code').focus(); }
 
   const getName = () => {
-    const n = $('name').value.trim() || t('name.default');
+    if (!$('name').value.trim()) { $('name').value = randomNick(); autoNick = true; }
+    const n = $('name').value.trim();
     localStorage.setItem('jadri-name', n);
+    localStorage.setItem('jadri-name-auto', autoNick ? '1' : '0');
     return n;
   };
   const showErr = m => { $('err').textContent = m; };
@@ -524,6 +561,7 @@
   for (const b of document.querySelectorAll('[data-lang]')) b.onclick = () => I.set(b.dataset.lang);
   I.onChange(() => {
     renderLangUI(); renderThemeUI(); updateGridInfo(); renderRecent();
+    if (autoNick && !room) $('name').value = randomNick(); // apodo en el nuevo idioma
     if (room) { renderHint(); renderPlayers(); if (room.solvedMs != null) $('solvedTime').textContent = t('solved.time', { time: fmt(room.solvedMs) }); }
     if (!$('err').textContent) return;
     showErr(''); // el mensaje anterior quedó en el otro idioma

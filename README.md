@@ -26,6 +26,10 @@ El proyecto ya trae `railway.json` (arranque y chequeo de salud) y detecta solo 
 4. **Dirección pública:** Settings → Networking → **Generate Domain** (te da algo como `jadri.up.railway.app`).
 5. **Dominio propio (opcional):** Settings → Networking → **Custom Domain** → escribe tu dominio (ej. `jadri.com`). Railway te muestra un registro DNS (CNAME) para pegar en tu registrador. El HTTPS es automático.
 
+## Nombre de jugador
+
+A quien entra por primera vez se le pone un apodo al azar (por ejemplo "Ajolote Noble" o "Swift Fox" en inglés). Se puede cambiar escribiendo cualquier otro nombre o pidiendo otro apodo con el botón del dado. El nombre se recuerda en cada navegador.
+
 ## Opciones de sala
 
 - **Forma de las piezas:** Cuadrícula, Triángulos, Hexágonos, Rombos o Cristales (mosaico irregular).

@@ -45,9 +45,13 @@
       <h1 class="logo" aria-label="JADRI Puzzles"><img class="logo-piece" src="favicon.svg" alt=""> <span class="j">J</span>A<span class="d">D</span>RI <small class="logo-sub">Puzzles</small></h1>
       <p class="sub" data-i18n="tagline">Arma rompecabezas con tus amigos en tiempo real</p>
 
-      <label class="field"><span data-i18n="name.label">Tu nombre</span>
-        <input id="name" maxlength="16" placeholder="Jugador" data-i18n-placeholder="name.default">
-      </label>
+      <div class="field">
+        <label for="name" data-i18n="name.label">Tu nombre</label>
+        <div class="name-row">
+          <input id="name" maxlength="16" placeholder="Jugador" data-i18n-placeholder="name.default" autocomplete="nickname">
+          <button id="diceBtn" type="button" title="Generar otro apodo" aria-label="Generar otro apodo" data-i18n-title="nick.new" data-i18n-aria="nick.new"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-dice-line"/></svg></button>
+        </div>
+      </div>
 
       <div class="cols">
         <section>
