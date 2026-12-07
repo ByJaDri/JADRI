@@ -1359,7 +1359,16 @@
       }
     }
     try { await navigator.clipboard.writeText(link); toast(t('copied', { link })); }
-    catch { toast(link); }
+    catch {
+      // Dentro de un iframe (itch.io) el portapapeles moderno puede estar bloqueado: método clásico
+      const ta = document.createElement('textarea');
+      ta.value = link; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+      document.body.append(ta); ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch {}
+      ta.remove();
+      toast(ok ? t('copied', { link }) : link);
+    }
   };
   $('ghostBtn').onclick = () => {
     showGhost = !showGhost;
