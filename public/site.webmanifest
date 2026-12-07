@@ -1,0 +1,12 @@
+{
+  "name": "JADRI Puzzles",
+  "short_name": "JADRI",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#141b24",
+  "theme_color": "#141b24",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
