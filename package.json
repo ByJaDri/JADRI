@@ -4,6 +4,11 @@
   "description": "Rompecabezas cooperativo multijugador en tiempo real",
   "main": "server.js",
   "private": true,
+  "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ByJaDri/JADRI.git"
+  },
   "engines": {
     "node": ">=20"
   },

@@ -43,6 +43,12 @@ La geometría está en `public/geometry.js` y la usan tanto el servidor como el 
 - Las partidas que nadie abre en 60 días se borran.
 - La carpeta de datos se puede cambiar con la variable de entorno `DATA_DIR` (en Railway se usa sola la del Volume).
 
+## Licencia
+
+JADRI es software libre bajo la licencia **GNU Affero General Public License v3.0** (ver [LICENSE](LICENSE)).
+Puedes usarlo, estudiarlo y modificarlo; si publicas una versión modificada (incluso solo como sitio web),
+debes compartir su código fuente con la misma licencia.
+
 ## Cómo funciona
 
 - `server.js` guarda el estado oficial de cada sala: posición y giro de cada pieza, grupos unidos y quién arrastra qué (bloqueo para que dos personas no muevan lo mismo).
