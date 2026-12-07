@@ -213,7 +213,38 @@
 
   // ---- Opciones de la sala ----
   const MIN_PIECES = 4, MAX_PIECES = 3000;
-  let upload = null; // { data, aspect } de la imagen subida
+  let upload = null; // { data, aspect, w, h } de la imagen subida
+  // Las fotos se reducen a este lado máximo antes de enviarlas
+  const UPLOAD_MAX_SIDE = 2400;
+  // Calidad de la foto: lado en píxeles que le toca a cada pieza
+  const GOOD_PX = 50, MIN_PX = 32;
+  function renderUploadTip(count) {
+    const tip = $('uploadTip');
+    tip.hidden = $('imgType').value !== 'upload';
+    if (tip.hidden) return;
+    tip.className = 'legend upload-tip';
+    tip.replaceChildren();
+    const line = (txt, bold) => { const el = document.createElement(bold ? 'b' : 'span'); el.textContent = txt; tip.append(el, ' '); };
+    if (!upload) {
+      line(t('up.tip'));
+      if (!count) return;
+      // tamaño recomendado (foto 3:2) para que cada pieza tenga ~GOOD_PX px de lado
+      const w = Math.ceil(Math.sqrt(count * GOOD_PX * GOOD_PX * 1.5) / 100) * 100;
+      if (w > UPLOAD_MAX_SIDE) line(t('up.recMax', { n: count, w: UPLOAD_MAX_SIDE }), true);
+      else line(t('up.rec', { n: count, w, h: Math.round(w / 1.5 / 100) * 100 }), true);
+      return;
+    }
+    const k = Math.min(1, UPLOAD_MAX_SIDE / Math.max(upload.w, upload.h));
+    const area = upload.w * upload.h * k * k;
+    line(t('up.size', { w: upload.w, h: upload.h }), true);
+    if (!count) return;
+    const px = Math.sqrt(area / count);
+    const max = n => Math.max(4, Math.floor(area / (n * n) / 10) * 10);
+    if (px >= GOOD_PX) { tip.classList.add('ok'); line(t('up.ok', { n: count })); }
+    else if (Math.max(upload.w, upload.h) >= UPLOAD_MAX_SIDE) { tip.classList.add('meh'); line(t('up.atMax')); } // ya no mejora con una foto más grande
+    else if (px >= MIN_PX) { tip.classList.add('meh'); line(t('up.meh', { max: max(GOOD_PX) })); }
+    else { tip.classList.add('bad'); line(t('up.bad', { n: count, max: max(GOOD_PX) })); }
+  }
 
   const currentAspect = () => ($('imgType').value === 'upload' && upload ? upload.aspect : 1.5);
 
@@ -261,6 +292,7 @@
     const r = readSpec();
     const info = $('gridInfo');
     info.classList.toggle('bad', !!r.error);
+    renderUploadTip(r.error ? 0 : r.count);
     if (r.error) { info.textContent = r.error; return; }
     let txt = t('grid.info', { n: r.count });
     if (r.spec.shape === 'grid') txt += ` (${r.grid.cols} × ${r.grid.rows})`;
@@ -311,13 +343,13 @@
       const url = URL.createObjectURL(file);
       const im = new Image();
       im.onload = () => {
-        const k = Math.min(1, 2400 / Math.max(im.width, im.height));
+        const k = Math.min(1, UPLOAD_MAX_SIDE / Math.max(im.width, im.height));
         const c = document.createElement('canvas');
         c.width = Math.round(im.width * k);
         c.height = Math.round(im.height * k);
         c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
-        res({ data: c.toDataURL('image/jpeg', 0.85), aspect: c.width / c.height });
+        res({ data: c.toDataURL('image/jpeg', 0.85), aspect: c.width / c.height, w: im.width, h: im.height });
       };
       im.onerror = rej;
       im.src = url;

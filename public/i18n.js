@@ -40,6 +40,14 @@
       'img.proc': 'Paisaje aleatorio', 'img.proc.d': 'Se genera un paisaje nuevo y único para cada sala.',
       'img.upload': 'Subir mi imagen', 'img.upload.d': 'Usa una foto tuya. Mientras más detalle y colores tenga, mejor se arma.',
       'file.label': 'Archivo',
+      'up.tip': 'Mientras más piezas, más grande debe ser la foto. Usa la foto original de tu cámara o galería, no una captura de pantalla ni una imagen reenviada por WhatsApp o redes (pierden calidad).',
+      'up.rec': 'Para {n} piezas se recomienda al menos {w} × {h} px.',
+      'up.recMax': 'Para {n} piezas usa la foto más grande que tengas (ideal: {w} px o más de lado).',
+      'up.size': 'Tu foto: {w} × {h} px.',
+      'up.ok': 'Buena calidad para {n} piezas.',
+      'up.atMax': 'Tu foto ya tiene la mejor calidad que usa el juego, pero con tantas piezas cada una se verá pequeña al acercar.',
+      'up.meh': 'Se puede, pero las piezas se verán algo borrosas al acercar. Ideal para unas {max} piezas o menos.',
+      'up.bad': 'Es poca resolución para {n} piezas: se verá borrosa y costará distinguirlas. Mejor elige unas {max} piezas o menos, o usa una foto más grande.',
       'join.title': 'Unirse',
       'code.label': 'Código de sala',
       'join.btn': 'Entrar',
@@ -165,6 +173,14 @@
       'img.proc': 'Random landscape', 'img.proc.d': 'A new, unique landscape is generated for each room.',
       'img.upload': 'Upload my picture', 'img.upload.d': 'Use your own photo. The more detail and color it has, the easier it is to build.',
       'file.label': 'File',
+      'up.tip': 'The more pieces, the bigger the photo needs to be. Use the original photo from your camera or gallery, not a screenshot or a picture forwarded through WhatsApp or social media (they lose quality).',
+      'up.rec': 'For {n} pieces we recommend at least {w} × {h} px.',
+      'up.recMax': 'For {n} pieces use the biggest photo you have (ideally {w} px or more on the long side).',
+      'up.size': 'Your photo: {w} × {h} px.',
+      'up.ok': 'Good quality for {n} pieces.',
+      'up.atMax': 'Your photo already has the best quality the game uses, but with this many pieces each one will look small when you zoom in.',
+      'up.meh': 'It works, but pieces will look a bit blurry when you zoom in. Best for about {max} pieces or fewer.',
+      'up.bad': 'That is low resolution for {n} pieces: it will look blurry and pieces will be hard to tell apart. Better choose about {max} pieces or fewer, or use a bigger photo.',
       'join.title': 'Join',
       'code.label': 'Room code',
       'join.btn': 'Join',
@@ -258,7 +274,8 @@
     if (q === 'es' || q === 'en') { localStorage.setItem(KEY, q); return q; }
     const saved = localStorage.getItem(KEY);
     if (saved === 'es' || saved === 'en') return saved;
-    return (navigator.language || 'es').toLowerCase().startsWith('es') ? 'es' : 'en';
+    // Idioma del equipo: español si es alguna variante de español; cualquier otro, inglés
+    return (navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en';
   };
   let lang = pick();
 
