@@ -106,7 +106,7 @@
       const code = document.createElement('b');
       code.textContent = g.code;
       const meta = document.createElement('span');
-      meta.textContent = `${g.n} piezas · ${g.pct >= 100 ? '✅ completado' : g.pct + '%'} · ${ago(g.at)}`;
+      meta.textContent = `${g.n} piezas · ${g.pct >= 100 ? 'completado' : g.pct + '%'} · ${ago(g.at)}`;
       info.append(code, meta);
       const bar = document.createElement('div');
       bar.className = 'recent-bar';
@@ -119,7 +119,8 @@
       const del = document.createElement('button');
       del.className = 'icon';
       del.title = 'Quitar de la lista';
-      del.textContent = '×';
+      del.setAttribute('aria-label', 'Quitar de la lista');
+      del.innerHTML = '<svg class="ri" aria-hidden="true"><use href="icons.svg#ri-close-line"/></svg>';
       del.onclick = () => forgetGame(g.code);
       row.append(info, bar, go, del);
       $('recent').append(row);
@@ -171,7 +172,7 @@
     showLegend('mode', 'modeDesc');
     showLegend('imgType', 'imgDesc');
     // Resumen de las opciones avanzadas (visible con el panel cerrado)
-    const label = id => { const s = $(id); return s.options[s.selectedIndex].textContent.replace(/^\W+\s*/, '').replace(/\s*\(.*\)$/, ''); };
+    const label = id => { const s = $(id); return s.options[s.selectedIndex].textContent.replace(/\s*\(.*\)$/, ''); };
     $('advSummary').textContent = `${label('shape')} · ${label('edges')} · ${label('mode')}`;
     $('customRow').hidden = $('size').value !== 'custom';
     const r = readSpec();
@@ -506,7 +507,7 @@
       ? 'Arrastra piezas · Arrastra el fondo para moverte · Pellizca para zoom' +
         (room.opts.rotate ? ' · Doble toque para girar' : '')
       : 'Arrastra piezas · Arrastra el fondo para moverte · Rueda para zoom' +
-        (room.opts.rotate ? ' · Girar: clic derecho, R o doble toque' : '') + ' · 💾 Se guarda sola';
+        (room.opts.rotate ? ' · Girar: clic derecho, R o doble toque' : '') + ' · Se guarda sola';
     resize(); fitView(); renderPlayers(); updateProgress();
     $('solved').hidden = true;
     if (st.solvedMs != null) showSolved();
@@ -887,6 +888,7 @@
   if (CAN_SHARE) {
     $('copyBtn').title = 'Compartir enlace para invitar';
     $('copyBtn').querySelector('.lbl').textContent = ' Invitar';
+    $('copyBtn').querySelector('use').setAttribute('href', 'icons.svg#ri-share-line');
   }
   $('copyBtn').onclick = async () => {
     const link = location.origin + '/?sala=' + room.code;
