@@ -1,0 +1,428 @@
+// JADRI - servidor
+// El servidor guarda el estado "oficial" de cada sala: posición y giro de cada
+// pieza, qué grupos están unidos y quién está arrastrando cada grupo.
+// Las partidas se guardan en disco (carpeta data/rooms) para poder continuarlas
+// después, incluso si el servidor se reinicia.
+
+const express = require('express');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const { Server } = require('socket.io');
+const G = require('./public/geometry.js'); // misma geometría que usa el navegador
+
+const PORT = process.env.PORT || 3000;
+const MAX_PIECES = 3000;        // lo que puede pedir el jugador
+const MAX_REAL_PIECES = 3300;   // algunas formas generan unas piezas de más
+const COLORS = ['#ff5d73', '#3ddc97', '#4f8bff', '#ffa94d', '#c77dff', '#3fd0e0', '#ff7ad9', '#c3e85b', '#ffd43b', '#a0a8ff'];
+const UNLOAD_MS = 10 * 60 * 1000;            // sacar de memoria salas vacías tras 10 min (siguen en disco)
+const KEEP_MS = 60 * 24 * 60 * 60 * 1000;    // borrar del disco partidas sin jugar en 60 días
+const SAVE_DELAY_MS = 1500;                  // agrupar cambios antes de escribir
+// En Railway, al conectar un Volume se define RAILWAY_VOLUME_MOUNT_PATH automáticamente
+const DATA_DIR = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname, 'data');
+const ROOMS_DIR = path.join(DATA_DIR, 'rooms');
+fs.mkdirSync(ROOMS_DIR, { recursive: true });
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { maxHttpBufferSize: 12e6 });
+app.use(express.static(path.join(__dirname, 'public')));
+
+const rooms = new Map(); // salas cargadas en memoria
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const r1 = v => Math.round(v * 10) / 10;
+
+const CODE_RE = /^[A-HJ-NP-Z2-9]{4}$/; // también evita rutas raras en los nombres de archivo
+const stateFile = code => path.join(ROOMS_DIR, code + '.json');
+const imageFile = code => path.join(ROOMS_DIR, code + '.img');
+
+function makeCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s;
+  do {
+    s = '';
+    for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)];
+  } while (rooms.has(s) || fs.existsSync(stateFile(s)));
+  return s;
+}
+
+// Giro en pasos de 90°: rot = 0, 1, 2, 3
+const COS = [1, 0, -1, 0], SIN = [0, 1, 0, -1];
+const rotV = (k, x, y) => [x * COS[k] - y * SIN[k], x * SIN[k] + y * COS[k]];
+
+// ---------------- Validación de lo que pide el jugador ----------------
+function cleanSpec(d = {}) {
+  if (!G.SHAPES.includes(d.shape)) return { error: 'Forma de piezas inválida' };
+  if (!G.EDGES.includes(d.edges)) return { error: 'Tipo de borde inválido' };
+  const n = Number(d.n);
+  if (!Number.isInteger(n)) return { error: 'La cantidad de piezas debe ser un número entero' };
+  if (n < 4) return { error: 'Mínimo 4 piezas' };
+  if (n > MAX_PIECES) return { error: `Máximo ${MAX_PIECES} piezas` };
+  const aspect = clamp(+d.aspect || 1.5, 0.25, 4);
+  return { spec: { shape: d.shape, edges: d.edges, n, aspect, seed: (Math.random() * 2 ** 31) | 0 } };
+}
+
+function cleanOpts(o = {}) {
+  return { rotate: !!o.rotate, noGuide: !!o.noGuide, noFrame: !!o.noFrame };
+}
+
+// ---------------- Salas ----------------
+// Tamaño de la mesa: espacio para el marco + todas las piezas sueltas
+function layout(geo) {
+  const { W, H, s } = geo, n = geo.pieces.length;
+  const area = W * H * 2.2 + n * (s * 1.7) ** 2 * 1.6;
+  let ww = Math.sqrt(area * 1.55), wh = area / ww;
+  ww = Math.max(ww, W * 1.6, 2000); wh = Math.max(wh, H * 1.6, 1300);
+  const world = { w: Math.round(ww), h: Math.round(wh) };
+  return { world, frame: { x: (world.w - W) / 2, y: (world.h - H) / 2 } };
+}
+
+function buildRoom(code, spec, opts, image, geo) {
+  const { world, frame } = layout(geo);
+  return {
+    code, spec, opts, image, W: geo.W, H: geo.H, s: geo.s, world, frame,
+    // c = centro de la pieza en la imagen armada, nb = vecinas, x/y = centro en la mesa
+    pieces: geo.pieces.map(gp => ({ id: gp.id, c: gp.c, nb: gp.nb, rad: gp.rad, x: 0, y: 0, rot: 0, g: gp.id })),
+    locks: new Map(),   // grupo -> socket.id
+    players: new Map(), // socket.id -> { id, name, color }
+    playedMs: 0,        // tiempo jugado acumulado (solo cuenta con alguien en la sala)
+    activeSince: null,  // desde cuándo hay jugadores conectados
+    solvedMs: null,     // tiempo jugado al completarlo
+    createdAt: Date.now(),
+    emptySince: null,
+    saveTimer: null,
+  };
+}
+
+function createRoom(spec, opts, image, geo) {
+  const code = makeCode();
+  const room = buildRoom(code, spec, opts, image, geo);
+  const { world, frame, W, H } = room;
+  // Repartir piezas por la mesa, fuera del área del marco
+  for (const p of room.pieces) {
+    const m = p.rad + 10;
+    let x, y, tries = 0;
+    do {
+      x = m + Math.random() * (world.w - 2 * m);
+      y = m + Math.random() * (world.h - 2 * m);
+      tries++;
+    } while (tries < 60 && x > frame.x - m && x < frame.x + W + m && y > frame.y - m && y < frame.y + H + m);
+    p.x = x; p.y = y;
+    p.rot = opts.rotate ? Math.floor(Math.random() * 4) : 0;
+  }
+  rooms.set(code, room);
+  if (image.type === 'data') writeAtomic(imageFile(code), image.data); // la imagen se guarda una sola vez
+  saveRoom(room);
+  return room;
+}
+
+function publicState(room, you) {
+  return {
+    code: room.code, spec: room.spec, opts: room.opts, image: room.image,
+    W: room.W, H: room.H, s: room.s, frame: room.frame, world: room.world,
+    pieces: room.pieces.map(p => [r1(p.x), r1(p.y), p.rot, p.g]),
+    locks: Object.fromEntries(room.locks),
+    players: [...room.players.values()],
+    playedMs: room.playedMs, activeSince: room.activeSince, solvedMs: room.solvedMs,
+    now: Date.now(), you,
+  };
+}
+
+// ---------------- Guardado ----------------
+function writeAtomic(file, text) {
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, text);
+  fs.renameSync(tmp, file);
+}
+
+function playedMs(room, now = Date.now()) {
+  return room.playedMs + (room.activeSince ? now - room.activeSince : 0);
+}
+
+function saveRoom(room) {
+  clearTimeout(room.saveTimer);
+  room.saveTimer = null;
+  const data = {
+    v: 2,
+    code: room.code, spec: room.spec, opts: room.opts,
+    image: room.image.type === 'proc' ? room.image : { type: 'data' },
+    // [x, y, giro, grupo] por pieza; la forma se regenera con la receta (spec)
+    pieces: room.pieces.map(p => [r1(p.x), r1(p.y), p.rot, p.g]),
+    playedMs: playedMs(room), solvedMs: room.solvedMs,
+    createdAt: room.createdAt, lastActive: Date.now(),
+  };
+  try { writeAtomic(stateFile(room.code), JSON.stringify(data)); }
+  catch (e) { console.error('No se pudo guardar la sala', room.code, e.message); }
+}
+
+function scheduleSave(room) {
+  if (!room.saveTimer) room.saveTimer = setTimeout(() => saveRoom(room), SAVE_DELAY_MS);
+}
+
+function loadRoom(code) {
+  if (!CODE_RE.test(code)) return null;
+  let data;
+  try { data = JSON.parse(fs.readFileSync(stateFile(code), 'utf8')); } catch { return null; }
+  if (data.v !== 2) return null; // partidas de versiones anteriores del juego
+  let image = data.image;
+  if (image.type === 'data') {
+    try { image = { type: 'data', data: fs.readFileSync(imageFile(code), 'utf8') }; }
+    catch { return null; }
+  }
+  const geo = G.generate(data.spec, { noPaths: true });
+  if (geo.pieces.length !== data.pieces.length) return null;
+  const room = buildRoom(code, data.spec, cleanOpts(data.opts), image, geo);
+  data.pieces.forEach(([x, y, rot, g], id) => Object.assign(room.pieces[id], { x, y, rot, g }));
+  room.playedMs = data.playedMs || 0;
+  room.solvedMs = data.solvedMs ?? null;
+  room.createdAt = data.createdAt;
+  room.emptySince = Date.now();
+  rooms.set(code, room);
+  return room;
+}
+
+const getRoom = code => rooms.get(code) || loadRoom(code);
+
+// ---------------- Movimiento, giro y encaje ----------------
+// Mueve todo el grupo de `piece` de modo que el centro de `piece` quede en (x, y)
+function setGroupPos(room, piece, x, y) {
+  x = clamp(+x || 0, 0, room.world.w);
+  y = clamp(+y || 0, 0, room.world.h);
+  for (const q of room.pieces) {
+    if (q.g === piece.g) {
+      const [ox, oy] = rotV(piece.rot, q.c[0] - piece.c[0], q.c[1] - piece.c[1]);
+      q.x = x + ox; q.y = y + oy; q.rot = piece.rot;
+    }
+  }
+}
+
+// Gira el grupo 90° alrededor del centro de `piece`
+function rotateGroup(room, piece) {
+  piece.rot = (piece.rot + 1) % 4;
+  setGroupPos(room, piece, piece.x, piece.y);
+}
+
+// Une el grupo g con piezas vecinas que estén cerca de su lugar correcto y con
+// el mismo giro. Siempre se mueve el grupo más pequeño hacia el más grande.
+// Devuelve el grupo resultante y las piezas que cambiaron (para enviar solo eso).
+function snap(room, g) {
+  const th = room.s * 0.3;
+  const changed = new Set();
+  let members = room.pieces.filter(p => p.g === g);
+  members.forEach(m => changed.add(m.id)); // el grupo soltado siempre cambió
+  let merged = true;
+  while (merged) {
+    merged = false;
+    outer:
+    for (const p of members) {
+      for (const nid of p.nb) {
+        const n = room.pieces[nid];
+        if (n.g === g || n.rot !== p.rot || room.locks.has(n.g)) continue;
+        const [ox, oy] = rotV(p.rot, n.c[0] - p.c[0], n.c[1] - p.c[1]);
+        const ex = p.x + ox, ey = p.y + oy;
+        if (Math.abs(n.x - ex) < th && Math.abs(n.y - ey) < th) {
+          let dx = n.x - ex, dy = n.y - ey;
+          const other = room.pieces.filter(q => q.g === n.g);
+          let mover = members, stay = other, newG = n.g;
+          if (other.length < members.length) { mover = other; stay = members; newG = g; dx = -dx; dy = -dy; }
+          for (const m of mover) { m.x += dx; m.y += dy; m.g = newG; changed.add(m.id); }
+          g = newG;
+          members = stay.concat(mover);
+          merged = true;
+          break outer;
+        }
+      }
+    }
+  }
+  // Encajar en el marco si el grupo está derecho y cerca de su posición final
+  const p = members[0];
+  if (!room.opts.noFrame && p.rot === 0) {
+    const dx = room.frame.x + p.c[0] - p.x;
+    const dy = room.frame.y + p.c[1] - p.y;
+    if ((Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) && Math.abs(dx) < th && Math.abs(dy) < th) {
+      for (const m of members) { m.x += dx; m.y += dy; changed.add(m.id); }
+    }
+  }
+  return { g, changed };
+}
+
+// Después de soltar o girar: encajar, avisar a todos y revisar si se completó
+function settle(room, g, unlock) {
+  const res = snap(room, g);
+  const list = [...res.changed].map(i => {
+    const q = room.pieces[i];
+    return { id: q.id, x: r1(q.x), y: r1(q.y), r: q.rot, g: q.g };
+  });
+  io.to(room.code).emit('update', { pieces: list, unlock });
+  if (room.solvedMs == null && room.pieces.every(q => q.g === res.g)) {
+    room.solvedMs = playedMs(room);
+    room.playedMs = room.solvedMs;
+    room.activeSince = null;
+    io.to(room.code).emit('solved', { solvedMs: room.solvedMs });
+    saveRoom(room);
+  } else {
+    scheduleSave(room);
+  }
+}
+
+// ---------------- Conexiones ----------------
+io.on('connection', socket => {
+  let room = null;
+
+  function enter(r, name) {
+    room = r;
+    room.emptySince = null;
+    // El cronómetro corre solo mientras hay alguien jugando
+    if (!room.activeSince && room.solvedMs == null) room.activeSince = Date.now();
+    const used = new Set([...room.players.values()].map(p => p.color));
+    const color = COLORS.find(c => !used.has(c)) || COLORS[room.players.size % COLORS.length];
+    room.players.set(socket.id, { id: socket.id, name: String(name || 'Jugador').slice(0, 16), color });
+    socket.join(room.code);
+    socket.emit('state', publicState(room, socket.id));
+    io.to(room.code).emit('players', [...room.players.values()]);
+  }
+
+  socket.on('create', (data = {}) => {
+    if (room) return;
+    const { spec, error } = cleanSpec(data.spec);
+    if (error) return socket.emit('errorMsg', error);
+    const geo = G.generate(spec, { noPaths: true });
+    if (geo.pieces.length < 2 || geo.pieces.length > MAX_REAL_PIECES) {
+      return socket.emit('errorMsg', 'Esa combinación no genera un rompecabezas válido');
+    }
+    const img = data.image;
+    let image;
+    if (img && img.type === 'data' && typeof img.data === 'string' &&
+        img.data.startsWith('data:image/') && img.data.length < 12e6) {
+      image = { type: 'data', data: img.data };
+    } else {
+      image = { type: 'proc', seed: (img && img.seed) | 0 };
+    }
+    enter(createRoom(spec, cleanOpts(data.opts), image, geo), data.name);
+  });
+
+  socket.on('join', ({ code, name } = {}) => {
+    if (room) return;
+    const r = getRoom(String(code || '').trim().toUpperCase());
+    if (!r) return socket.emit('errorMsg', 'No existe una partida con ese código (o expiró)');
+    enter(r, name);
+  });
+
+  socket.on('grab', ({ id } = {}, ack) => {
+    if (!room || typeof ack !== 'function') return;
+    const p = room.pieces[id];
+    if (!p) return ack({ ok: false, pieces: [] });
+    const owner = room.locks.get(p.g);
+    if (owner && owner !== socket.id) {
+      const pieces = room.pieces.filter(q => q.g === p.g).map(q => ({ id: q.id, x: q.x, y: q.y, r: q.rot, g: q.g }));
+      return ack({ ok: false, by: owner, pieces });
+    }
+    room.locks.set(p.g, socket.id);
+    ack({ ok: true });
+    io.to(room.code).emit('locked', { g: p.g, by: socket.id });
+  });
+
+  socket.on('move', ({ id, x, y } = {}) => {
+    if (!room) return;
+    const p = room.pieces[id];
+    if (!p || room.locks.get(p.g) !== socket.id) return;
+    setGroupPos(room, p, x, y);
+    socket.to(room.code).volatile.emit('moved', { id, x: p.x, y: p.y });
+  });
+
+  socket.on('drop', ({ id, x, y } = {}) => {
+    if (!room) return;
+    const p = room.pieces[id];
+    if (!p || room.locks.get(p.g) !== socket.id) return;
+    const oldG = p.g;
+    setGroupPos(room, p, x, y);
+    room.locks.delete(oldG);
+    settle(room, oldG, [oldG]);
+  });
+
+  socket.on('rotate', ({ id } = {}) => {
+    if (!room || !room.opts.rotate) return;
+    const p = room.pieces[id];
+    if (!p) return;
+    const owner = room.locks.get(p.g);
+    if (owner && owner !== socket.id) return;
+    rotateGroup(room, p);
+    if (owner === socket.id) {
+      // Lo está arrastrando: él ya lo giró en su pantalla, avisar a los demás
+      socket.to(room.code).emit('rotated', { id, x: p.x, y: p.y, r: p.rot });
+    } else {
+      settle(room, p.g, []);
+    }
+  });
+
+  socket.on('cursor', ({ x, y } = {}) => {
+    if (!room) return;
+    socket.to(room.code).volatile.emit('cursor', { id: socket.id, x: +x || 0, y: +y || 0 });
+  });
+
+  socket.on('disconnect', () => {
+    if (!room) return;
+    const freed = [];
+    for (const [g, s] of room.locks) if (s === socket.id) { room.locks.delete(g); freed.push(g); }
+    room.players.delete(socket.id);
+    if (freed.length) io.to(room.code).emit('update', { pieces: [], unlock: freed });
+    io.to(room.code).emit('players', [...room.players.values()]);
+    io.to(room.code).emit('cursorGone', { id: socket.id });
+    if (room.players.size === 0) {
+      // Pausar el cronómetro y guardar al quedar vacía
+      room.playedMs = playedMs(room);
+      room.activeSince = null;
+      room.emptySince = Date.now();
+      saveRoom(room);
+    } else {
+      scheduleSave(room);
+    }
+  });
+});
+
+// Liberar memoria de salas vacías (siguen guardadas en disco)
+setInterval(() => {
+  const now = Date.now();
+  for (const [code, r] of rooms) {
+    if (r.players.size === 0 && r.emptySince && now - r.emptySince > UNLOAD_MS) {
+      saveRoom(r);
+      rooms.delete(code);
+    }
+  }
+}, 60 * 1000);
+
+// Borrar del disco partidas que nadie juega hace mucho
+function cleanupDisk() {
+  const now = Date.now();
+  for (const f of fs.readdirSync(ROOMS_DIR)) {
+    if (!f.endsWith('.json')) continue;
+    const code = f.slice(0, -5);
+    if (rooms.has(code)) continue;
+    try {
+      if (now - fs.statSync(stateFile(code)).mtimeMs > KEEP_MS) {
+        fs.rmSync(stateFile(code), { force: true });
+        fs.rmSync(imageFile(code), { force: true });
+      }
+    } catch { /* ignorar */ }
+  }
+}
+cleanupDisk();
+setInterval(cleanupDisk, 24 * 60 * 60 * 1000);
+
+// Guardar todo antes de apagar el servidor
+function shutdown() {
+  for (const r of rooms.values()) saveRoom(r);
+  process.exit(0);
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+server.listen(PORT, () => {
+  console.log(`JADRI listo en http://localhost:${PORT}`);
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const a of list || []) {
+      if (a.family === 'IPv4' && !a.internal) console.log(`  En tu red local: http://${a.address}:${PORT}`);
+    }
+  }
+});

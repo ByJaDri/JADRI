@@ -1,0 +1,17 @@
+{
+  "name": "jadri",
+  "version": "0.1.0",
+  "description": "Rompecabezas cooperativo multijugador en tiempo real",
+  "main": "server.js",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "socket.io": "^4.8.0"
+  }
+}

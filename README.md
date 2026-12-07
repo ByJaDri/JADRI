@@ -1,0 +1,51 @@
+# 🧩 JADRI
+
+Rompecabezas cooperativo multijugador en tiempo real (Node.js + Socket.IO + Canvas).
+
+## Ejecutar
+
+```
+npm install
+npm start
+```
+
+Abre http://localhost:3000, crea una sala y comparte el enlace (o el código de 4 letras).
+
+## Jugar con amigos
+
+- **Misma red (WiFi de casa):** al arrancar, el servidor imprime una dirección tipo `http://192.168.x.x:3000`. Tus amigos la abren en su navegador. Puede que Windows pida permitir Node.js en el firewall.
+- **Por internet:** publícalo en Railway (ver abajo).
+
+## Publicar en Railway
+
+El proyecto ya trae `railway.json` (arranque y chequeo de salud) y detecta solo el disco persistente.
+
+1. **Sube el código a GitHub** (repositorio nuevo, puede ser privado).
+2. En [railway.com](https://railway.com): **New Project → Deploy from GitHub repo** → elige el repositorio. Railway instala dependencias y arranca con `npm start`. Cada `git push` vuelve a publicar.
+3. **Disco para las partidas:** en el servicio, clic derecho → **Attach Volume**, ruta de montaje `/data`. El servidor usa esa carpeta automáticamente (variable `RAILWAY_VOLUME_MOUNT_PATH`). Sin Volume, las partidas se borran en cada despliegue.
+4. **Dirección pública:** Settings → Networking → **Generate Domain** (te da algo como `jadri.up.railway.app`).
+5. **Dominio propio (opcional):** Settings → Networking → **Custom Domain** → escribe tu dominio (ej. `jadri.com`). Railway te muestra un registro DNS (CNAME) para pegar en tu registrador. El HTTPS es automático.
+
+## Opciones de sala
+
+- **Forma de las piezas:** Cuadrícula, Triángulos, Hexágonos, Rombos o Cristales (mosaico irregular).
+- **Bordes:** Pestañas, Ondas o Rectos (sin pistas por la forma).
+- **Modo de armado:** Normal, Giradas (girar con clic derecho, tecla R o doble toque), Sin pistas (sin imagen guía ni marco) o Extremo (giradas y sin pistas).
+
+La geometría está en `public/geometry.js` y la usan tanto el servidor como el navegador: con la misma "receta" (forma, bordes, cantidad, semilla) los dos generan exactamente las mismas piezas.
+
+## Partidas guardadas
+
+- Cada partida se guarda sola en `data/rooms/` (un `.json` con las piezas y un `.img` si se subió una foto).
+- Para continuar: entra con el mismo enlace o código, o usa la lista **Continuar partida** de la portada (se guarda en cada navegador).
+- El cronómetro solo cuenta el tiempo con alguien en la sala.
+- Si el servidor se reinicia, los jugadores conectados vuelven a entrar solos.
+- Las partidas que nadie abre en 60 días se borran.
+- La carpeta de datos se puede cambiar con la variable de entorno `DATA_DIR` (en Railway se usa sola la del Volume).
+
+## Cómo funciona
+
+- `server.js` guarda el estado oficial de cada sala: posición y giro de cada pieza, grupos unidos y quién arrastra qué (bloqueo para que dos personas no muevan lo mismo).
+- Al soltar o girar una pieza, el servidor revisa si quedó cerca de una vecina correcta y con el mismo giro, y las une (también encaja en el marco si está derecha).
+- `public/geometry.js` genera las formas de las piezas.
+- `public/client.js` dibuja la mesa, las piezas y los cursores de los demás jugadores.

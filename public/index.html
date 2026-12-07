@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JADRI</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+</head>
+<body>
+  <div id="lobby">
+    <div class="card">
+      <h1 class="logo" aria-label="JADRI">🧩 <span class="j">J</span>A<span class="d">D</span>RI</h1>
+      <p class="sub">Arma rompecabezas con tus amigos en tiempo real</p>
+
+      <label class="field">Tu nombre
+        <input id="name" maxlength="16" placeholder="Jugador">
+      </label>
+
+      <div class="cols">
+        <section>
+          <h2>Crear sala</h2>
+          <label class="field">Piezas
+            <select id="size">
+              <option value="24" data-desc="Ideal para probar el juego o jugar con niños.">24 · Fácil</option>
+              <option value="150" data-desc="Una partida relajada entre amigos." selected>150 · Normal</option>
+              <option value="240" data-desc="Ya tendrán que organizarse: bordes, colores, zonas.">240 · Intermedio</option>
+              <option value="500" data-desc="Un buen reto para una tarde completa.">500 · Difícil</option>
+              <option value="1000" data-desc="El clásico de mesa. Seguramente lo terminen en varias sesiones.">1000 · Muy difícil</option>
+              <option value="1500" data-desc="Solo para los más pacientes del grupo.">1500 · Experto</option>
+              <option value="custom" data-desc="Tú eliges exactamente cuántas piezas (de 4 a 3000).">Personalizado…</option>
+            </select>
+          </label>
+          <p id="sizeDesc" class="legend"></p>
+          <label class="field" id="customRow" hidden>Cantidad de piezas (4 – 3000)
+            <input id="customCount" type="number" min="4" max="3000" step="1" placeholder="Ej: 750">
+          </label>
+          <details id="advanced" class="advanced">
+            <summary>⚙️ Opciones avanzadas <span id="advSummary"></span></summary>
+          <label class="field">Forma de las piezas
+            <select id="shape">
+              <option value="grid" data-desc="La forma de siempre: filas y columnas.">⬛ Cuadrícula</option>
+              <option value="triangles" data-desc="Cada cuadro se parte por una diagonal al azar. Las piezas apuntan para todos lados.">🔺 Triángulos</option>
+              <option value="hex" data-desc="Panal de abejas: cada pieza tiene hasta 6 vecinas. Los bordes quedan con medios hexágonos.">⬢ Hexágonos</option>
+              <option value="diamond" data-desc="Cuadros girados en diagonal. En el marco quedan medios rombos y esquinas cortadas.">🔷 Rombos</option>
+              <option value="voronoi" data-desc="Mosaico irregular, como un vitral: no hay dos piezas iguales.">💎 Cristales</option>
+            </select>
+          </label>
+          <p id="shapeDesc" class="legend"></p>
+          <label class="field">Bordes
+            <select id="edges">
+              <option value="tabs" data-desc="Pestañas que encajan como un rompecabezas clásico. La forma te ayuda.">Pestañas</option>
+              <option value="waves" data-desc="Curvas suaves. Ayudan menos que las pestañas.">Ondas</option>
+              <option value="straight" data-desc="Cortes rectos: la forma no da pistas, solo cuenta la imagen.">Rectos (más difícil)</option>
+            </select>
+          </label>
+          <p id="edgesDesc" class="legend"></p>
+          <label class="field">Modo de armado
+            <select id="mode">
+              <option value="normal" data-desc="Piezas derechas, con imagen guía y marco donde encajan solas.">Normal</option>
+              <option value="rotate" data-desc="Las piezas vienen giradas. Gíralas con clic derecho, la tecla R o doble toque en el celular.">Giradas</option>
+              <option value="nohints" data-desc="Sin imagen guía y sin marco: las piezas solo se unen entre ellas.">Sin pistas</option>
+              <option value="extreme" data-desc="Giradas y sin pistas. Para los que ya lo vieron todo.">Extremo</option>
+            </select>
+          </label>
+          <p id="modeDesc" class="legend"></p>
+          </details>
+          <label class="field">Imagen
+            <select id="imgType">
+              <option value="proc" data-desc="Se genera un paisaje nuevo y único para cada sala.">Paisaje aleatorio</option>
+              <option value="upload" data-desc="Usa una foto tuya. Mientras más detalle y colores tenga, mejor se arma.">Subir mi imagen</option>
+            </select>
+          </label>
+          <p id="imgDesc" class="legend"></p>
+          <label class="field" id="fileRow" hidden>Archivo
+            <input type="file" id="file" accept="image/*">
+          </label>
+          <p id="gridInfo" class="info"></p>
+          <button id="createBtn" class="primary">Crear sala</button>
+        </section>
+
+        <section>
+          <h2>Unirse</h2>
+          <label class="field">Código de sala
+            <input id="code" maxlength="4" placeholder="ABCD" autocomplete="off">
+          </label>
+          <button id="joinBtn">Entrar</button>
+        </section>
+      </div>
+      <p id="err"></p>
+
+      <div id="recentBox" hidden>
+        <h2>Continuar partida</h2>
+        <div id="recent"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="game" hidden>
+    <canvas id="cv"></canvas>
+    <div id="hud">
+      <div class="room">Sala <b id="roomCode"></b>
+        <button id="copyBtn" title="Copiar enlace para invitar">Copiar enlace</button>
+      </div>
+      <div id="players"></div>
+      <div class="progress"><div id="bar"></div><span id="pct">0%</span></div>
+      <div id="timer">00:00</div>
+      <button id="ghostBtn" title="Mostrar la imagen de referencia en el marco">Ver guía</button>
+      <button id="fitBtn" title="Ver toda la mesa">Centrar</button>
+      <button id="exitBtn" title="Volver al inicio (la partida queda guardada)">Salir</button>
+    </div>
+    <div id="hint"></div>
+    <div id="solved" hidden>
+      <div class="card">
+        <h1>🎉 ¡Completado!</h1>
+        <p id="solvedTime"></p>
+        <button id="againBtn" class="primary">Nueva partida</button>
+        <button id="closeSolved">Ver el rompecabezas</button>
+      </div>
+    </div>
+    <div id="toast" hidden></div>
+  </div>
+
+  <!-- Engrane flotante de ajustes (abajo a la derecha, en todas las pantallas) -->
+  <div id="settings">
+    <div id="settingsPanel" role="dialog" aria-label="Ajustes" hidden>
+      <h3>Tema</h3>
+      <div class="theme-options" role="group" aria-label="Tema">
+        <button data-theme-pref="system" title="Usar el tema de tu sistema">🖥️ Sistema</button>
+        <button data-theme-pref="light">☀️ Claro</button>
+        <button data-theme-pref="dark">🌙 Oscuro</button>
+      </div>
+    </div>
+    <button id="gearBtn" title="Ajustes" aria-label="Ajustes" aria-expanded="false">⚙️</button>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="geometry.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>
