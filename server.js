@@ -58,12 +58,12 @@ const rotV = (k, x, y) => [x * COS[k] - y * SIN[k], x * SIN[k] + y * COS[k]];
 
 // ---------------- Validación de lo que pide el jugador ----------------
 function cleanSpec(d = {}) {
-  if (!G.SHAPES.includes(d.shape)) return { error: 'Forma de piezas inválida' };
-  if (!G.EDGES.includes(d.edges)) return { error: 'Tipo de borde inválido' };
+  if (!G.SHAPES.includes(d.shape)) return { error: { key: 'err.shape' } };
+  if (!G.EDGES.includes(d.edges)) return { error: { key: 'err.edges' } };
   const n = Number(d.n);
-  if (!Number.isInteger(n)) return { error: 'La cantidad de piezas debe ser un número entero' };
-  if (n < 4) return { error: 'Mínimo 4 piezas' };
-  if (n > MAX_PIECES) return { error: `Máximo ${MAX_PIECES} piezas` };
+  if (!Number.isInteger(n)) return { error: { key: 'err.int' } };
+  if (n < 4) return { error: { key: 'err.min', n: 4 } };
+  if (n > MAX_PIECES) return { error: { key: 'err.max', n: MAX_PIECES } };
   const aspect = clamp(+d.aspect || 1.5, 0.25, 4);
   return { spec: { shape: d.shape, edges: d.edges, n, aspect, seed: (Math.random() * 2 ** 31) | 0 } };
 }
@@ -356,7 +356,7 @@ io.on('connection', socket => {
     if (error) return socket.emit('errorMsg', error);
     const geo = G.generate(spec, { noPaths: true });
     if (geo.pieces.length < 2 || geo.pieces.length > MAX_REAL_PIECES) {
-      return socket.emit('errorMsg', 'Esa combinación no genera un rompecabezas válido');
+      return socket.emit('errorMsg', { key: 'err.combo' });
     }
     const img = data.image;
     let image;
@@ -372,7 +372,7 @@ io.on('connection', socket => {
   socket.on('join', ({ code, name } = {}) => {
     if (room) return;
     const r = getRoom(String(code || '').trim().toUpperCase());
-    if (!r) return socket.emit('errorMsg', 'No existe una partida con ese código (o expiró)');
+    if (!r) return socket.emit('errorMsg', { key: 'err.noRoom' });
     enter(r, name);
   });
 

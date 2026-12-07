@@ -43,111 +43,111 @@
   <div id="lobby">
     <div class="card">
       <h1 class="logo" aria-label="JADRI Puzzles"><img class="logo-piece" src="favicon.svg" alt=""> <span class="j">J</span>A<span class="d">D</span>RI <small class="logo-sub">Puzzles</small></h1>
-      <p class="sub">Arma rompecabezas con tus amigos en tiempo real</p>
+      <p class="sub" data-i18n="tagline">Arma rompecabezas con tus amigos en tiempo real</p>
 
-      <label class="field">Tu nombre
-        <input id="name" maxlength="16" placeholder="Jugador">
+      <label class="field"><span data-i18n="name.label">Tu nombre</span>
+        <input id="name" maxlength="16" placeholder="Jugador" data-i18n-placeholder="name.default">
       </label>
 
       <div class="cols">
         <section>
-          <h2>Crear sala</h2>
-          <label class="field">Piezas
+          <h2 data-i18n="create.title">Crear sala</h2>
+          <label class="field"><span data-i18n="size.label">Piezas</span>
             <select id="size">
-              <option value="24" data-desc="Ideal para probar el juego o jugar con niños.">24 · Fácil</option>
-              <option value="150" data-desc="Una partida relajada entre amigos." selected>150 · Normal</option>
-              <option value="240" data-desc="Ya tendrán que organizarse: bordes, colores, zonas.">240 · Intermedio</option>
-              <option value="500" data-desc="Un buen reto para una tarde completa.">500 · Difícil</option>
-              <option value="1000" data-desc="El clásico de mesa. Seguramente lo terminen en varias sesiones.">1000 · Muy difícil</option>
-              <option value="1500" data-desc="Solo para los más pacientes del grupo.">1500 · Experto</option>
-              <option value="custom" data-desc="Tú eliges exactamente cuántas piezas (de 4 a 3000).">Personalizado…</option>
+              <option value="24" data-i18n="size.24" data-i18n-desc="size.24.d" data-desc="Ideal para probar el juego o jugar con niños.">24 · Fácil</option>
+              <option value="150" data-i18n="size.150" data-i18n-desc="size.150.d" data-desc="Una partida relajada entre amigos." selected>150 · Normal</option>
+              <option value="240" data-i18n="size.240" data-i18n-desc="size.240.d" data-desc="Ya tendrán que organizarse: bordes, colores, zonas.">240 · Intermedio</option>
+              <option value="500" data-i18n="size.500" data-i18n-desc="size.500.d" data-desc="Un buen reto para una tarde completa.">500 · Difícil</option>
+              <option value="1000" data-i18n="size.1000" data-i18n-desc="size.1000.d" data-desc="El clásico de mesa. Seguramente lo terminen en varias sesiones.">1000 · Muy difícil</option>
+              <option value="1500" data-i18n="size.1500" data-i18n-desc="size.1500.d" data-desc="Solo para los más pacientes del grupo.">1500 · Experto</option>
+              <option value="custom" data-i18n="size.custom" data-i18n-desc="size.custom.d" data-desc="Tú eliges exactamente cuántas piezas (de 4 a 3000).">Personalizado…</option>
             </select>
           </label>
           <p id="sizeDesc" class="legend"></p>
-          <label class="field" id="customRow" hidden>Cantidad de piezas (4 – 3000)
-            <input id="customCount" type="number" min="4" max="3000" step="1" placeholder="Ej: 750">
+          <label class="field" id="customRow" hidden><span data-i18n="custom.label">Cantidad de piezas (4 – 3000)</span>
+            <input id="customCount" type="number" min="4" max="3000" step="1" placeholder="Ej: 750" data-i18n-placeholder="custom.placeholder">
           </label>
           <details id="advanced" class="advanced">
-            <summary><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-equalizer-line"/></svg> Opciones avanzadas <span id="advSummary"></span></summary>
-          <label class="field">Forma de las piezas
+            <summary><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-equalizer-line"/></svg> <span data-i18n="advanced">Opciones avanzadas</span> <span id="advSummary"></span></summary>
+          <label class="field"><span data-i18n="shape.label">Forma de las piezas</span>
             <select id="shape">
-              <option value="grid" data-desc="La forma de siempre: filas y columnas.">Cuadrícula</option>
-              <option value="triangles" data-desc="Cada cuadro se parte por una diagonal al azar. Las piezas apuntan para todos lados.">Triángulos</option>
-              <option value="hex" data-desc="Panal de abejas: cada pieza tiene hasta 6 vecinas. Los bordes quedan con medios hexágonos.">Hexágonos</option>
-              <option value="diamond" data-desc="Cuadros girados en diagonal. En el marco quedan medios rombos y esquinas cortadas.">Rombos</option>
-              <option value="voronoi" data-desc="Mosaico irregular, como un vitral: no hay dos piezas iguales.">Cristales</option>
+              <option value="grid" data-i18n="shape.grid" data-i18n-desc="shape.grid.d" data-desc="La forma de siempre: filas y columnas.">Cuadrícula</option>
+              <option value="triangles" data-i18n="shape.triangles" data-i18n-desc="shape.triangles.d" data-desc="Cada cuadro se parte por una diagonal al azar. Las piezas apuntan para todos lados.">Triángulos</option>
+              <option value="hex" data-i18n="shape.hex" data-i18n-desc="shape.hex.d" data-desc="Panal de abejas: cada pieza tiene hasta 6 vecinas. Los bordes quedan con medios hexágonos.">Hexágonos</option>
+              <option value="diamond" data-i18n="shape.diamond" data-i18n-desc="shape.diamond.d" data-desc="Cuadros girados en diagonal. En el marco quedan medios rombos y esquinas cortadas.">Rombos</option>
+              <option value="voronoi" data-i18n="shape.voronoi" data-i18n-desc="shape.voronoi.d" data-desc="Mosaico irregular, como un vitral: no hay dos piezas iguales.">Cristales</option>
             </select>
           </label>
           <p id="shapeDesc" class="legend"></p>
-          <label class="field">Bordes
+          <label class="field"><span data-i18n="edges.label">Bordes</span>
             <select id="edges">
-              <option value="tabs" data-desc="Pestañas que encajan como un rompecabezas clásico. La forma te ayuda.">Pestañas</option>
-              <option value="waves" data-desc="Curvas suaves. Ayudan menos que las pestañas.">Ondas</option>
-              <option value="straight" data-desc="Cortes rectos: la forma no da pistas, solo cuenta la imagen.">Rectos (más difícil)</option>
+              <option value="tabs" data-i18n="edges.tabs" data-i18n-desc="edges.tabs.d" data-desc="Pestañas que encajan como un rompecabezas clásico. La forma te ayuda.">Pestañas</option>
+              <option value="waves" data-i18n="edges.waves" data-i18n-desc="edges.waves.d" data-desc="Curvas suaves. Ayudan menos que las pestañas.">Ondas</option>
+              <option value="straight" data-i18n="edges.straight" data-i18n-desc="edges.straight.d" data-desc="Cortes rectos: la forma no da pistas, solo cuenta la imagen.">Rectos (más difícil)</option>
             </select>
           </label>
           <p id="edgesDesc" class="legend"></p>
-          <label class="field">Modo de armado
+          <label class="field"><span data-i18n="mode.label">Modo de armado</span>
             <select id="mode">
-              <option value="normal" data-desc="Piezas derechas, con imagen guía y marco donde encajan solas.">Normal</option>
-              <option value="rotate" data-desc="Las piezas vienen giradas. Gíralas con clic derecho, la tecla R o doble toque en el celular.">Giradas</option>
-              <option value="nohints" data-desc="Sin imagen guía y sin marco: las piezas solo se unen entre ellas.">Sin pistas</option>
-              <option value="extreme" data-desc="Giradas y sin pistas. Para los que ya lo vieron todo.">Extremo</option>
+              <option value="normal" data-i18n="mode.normal" data-i18n-desc="mode.normal.d" data-desc="Piezas derechas, con imagen guía y marco donde encajan solas.">Normal</option>
+              <option value="rotate" data-i18n="mode.rotate" data-i18n-desc="mode.rotate.d" data-desc="Las piezas vienen giradas. Gíralas con clic derecho, la tecla R o doble toque en el celular.">Giradas</option>
+              <option value="nohints" data-i18n="mode.nohints" data-i18n-desc="mode.nohints.d" data-desc="Sin imagen guía y sin marco: las piezas solo se unen entre ellas.">Sin pistas</option>
+              <option value="extreme" data-i18n="mode.extreme" data-i18n-desc="mode.extreme.d" data-desc="Giradas y sin pistas. Para los que ya lo vieron todo.">Extremo</option>
             </select>
           </label>
           <p id="modeDesc" class="legend"></p>
           </details>
-          <label class="field">Imagen
+          <label class="field"><span data-i18n="img.label">Imagen</span>
             <select id="imgType">
-              <option value="proc" data-desc="Se genera un paisaje nuevo y único para cada sala.">Paisaje aleatorio</option>
-              <option value="upload" data-desc="Usa una foto tuya. Mientras más detalle y colores tenga, mejor se arma.">Subir mi imagen</option>
+              <option value="proc" data-i18n="img.proc" data-i18n-desc="img.proc.d" data-desc="Se genera un paisaje nuevo y único para cada sala.">Paisaje aleatorio</option>
+              <option value="upload" data-i18n="img.upload" data-i18n-desc="img.upload.d" data-desc="Usa una foto tuya. Mientras más detalle y colores tenga, mejor se arma.">Subir mi imagen</option>
             </select>
           </label>
           <p id="imgDesc" class="legend"></p>
-          <label class="field" id="fileRow" hidden>Archivo
+          <label class="field" id="fileRow" hidden><span data-i18n="file.label">Archivo</span>
             <input type="file" id="file" accept="image/*">
           </label>
           <p id="gridInfo" class="info"></p>
-          <button id="createBtn" class="primary">Crear sala</button>
+          <button id="createBtn" class="primary" data-i18n="create.title">Crear sala</button>
         </section>
 
         <section>
-          <h2>Unirse</h2>
-          <label class="field">Código de sala
+          <h2 data-i18n="join.title">Unirse</h2>
+          <label class="field"><span data-i18n="code.label">Código de sala</span>
             <input id="code" maxlength="4" placeholder="ABCD" autocomplete="off">
           </label>
-          <button id="joinBtn">Entrar</button>
+          <button id="joinBtn" data-i18n="join.btn">Entrar</button>
         </section>
       </div>
       <p id="err"></p>
 
       <div id="recentBox" hidden>
-        <h2>Continuar partida</h2>
+        <h2 data-i18n="recent.title">Continuar partida</h2>
         <div id="recent"></div>
       </div>
 
       <section class="about" aria-labelledby="aboutTitle">
-        <h2 id="aboutTitle">Rompecabezas online para jugar con amigos</h2>
-        <p>JADRI Puzzles es un juego de rompecabezas cooperativo en tiempo real: todos arman el mismo puzzle a la vez
+        <h2 id="aboutTitle" data-i18n="about.title">Rompecabezas online para jugar con amigos</h2>
+        <p data-i18n="about.p">JADRI Puzzles es un juego de rompecabezas cooperativo en tiempo real: todos arman el mismo puzzle a la vez
           y ven las piezas y los cursores de los demás moverse en vivo. Es gratis, no necesita registro ni descargas y
           funciona en el navegador de la computadora, la tablet o el celular.</p>
         <div class="about-cols">
           <div>
-            <h3>Cómo se juega</h3>
+            <h3 data-i18n="about.how">Cómo se juega</h3>
             <ol>
-              <li>Escribe tu nombre y crea una sala.</li>
-              <li>Comparte el enlace o el código de 4 letras con tus amigos.</li>
-              <li>Arrastren las piezas: cuando dos piezas vecinas se acercan, encajan solas.</li>
+              <li data-i18n="about.how1">Escribe tu nombre y crea una sala.</li>
+              <li data-i18n="about.how2">Comparte el enlace o el código de 4 letras con tus amigos.</li>
+              <li data-i18n="about.how3">Arrastren las piezas: cuando dos piezas vecinas se acercan, encajan solas.</li>
             </ol>
           </div>
           <div>
-            <h3>Características</h3>
+            <h3 data-i18n="about.feat">Características</h3>
             <ul>
-              <li>De 24 a 3000 piezas, para todos los niveles.</li>
-              <li>Piezas cuadradas, triángulos, hexágonos, rombos o cristales.</li>
-              <li>Paisajes únicos para cada partida, o sube tu propia foto.</li>
-              <li>Modos con piezas giradas y sin pistas para los expertos.</li>
-              <li>La partida se guarda sola para continuarla otro día.</li>
+              <li data-i18n="about.f1">De 24 a 3000 piezas, para todos los niveles.</li>
+              <li data-i18n="about.f2">Piezas cuadradas, triángulos, hexágonos, rombos o cristales.</li>
+              <li data-i18n="about.f3">Paisajes únicos para cada partida, o sube tu propia foto.</li>
+              <li data-i18n="about.f4">Modos con piezas giradas y sin pistas para los expertos.</li>
+              <li data-i18n="about.f5">La partida se guarda sola para continuarla otro día.</li>
             </ul>
           </div>
         </div>
@@ -155,7 +155,7 @@
 
       <p class="foot">
         JADRI Puzzles ·
-        <a href="mailto:[correo eliminado]">Contacto</a>
+        <a href="mailto:[correo eliminado]" data-i18n="contact">Contacto</a>
       </p>
     </div>
   </div>
@@ -163,49 +163,49 @@
   <div id="game" hidden>
     <canvas id="cv"></canvas>
     <div id="hud">
-      <div class="room">Sala <b id="roomCode"></b>
+      <div class="room"><span data-i18n="room">Sala</span> <b id="roomCode"></b>
         <button id="copyBtn" title="Copiar enlace para invitar"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-link"/></svg><span class="lbl"> Copiar enlace</span></button>
       </div>
       <div id="players"></div>
       <div class="progress"><div id="bar"></div><span id="pct">0%</span></div>
       <div id="timer">00:00</div>
-      <button id="ghostBtn" title="Mostrar la imagen de referencia en el marco"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-image-line"/></svg><span class="lbl"> Ver guía</span></button>
-      <button id="fitBtn" title="Ver toda la mesa"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-fullscreen-line"/></svg><span class="lbl"> Centrar</span></button>
-      <button id="exitBtn" title="Volver al inicio (la partida queda guardada)"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-logout-box-r-line"/></svg><span class="lbl"> Salir</span></button>
+      <button id="ghostBtn" title="Mostrar la imagen de referencia en el marco" data-i18n-title="ghost.title"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-image-line"/></svg><span class="lbl" data-i18n="ghost.btn"> Ver guía</span></button>
+      <button id="fitBtn" title="Ver toda la mesa" data-i18n-title="fit.title"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-fullscreen-line"/></svg><span class="lbl" data-i18n="fit.btn"> Centrar</span></button>
+      <button id="exitBtn" title="Volver al inicio (la partida queda guardada)" data-i18n-title="exit.title"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-logout-box-r-line"/></svg><span class="lbl" data-i18n="exit.btn"> Salir</span></button>
     </div>
-    <div id="tools" role="toolbar" aria-label="Herramientas">
-      <button id="imageBtn" title="Imagen de referencia (I)" aria-label="Imagen de referencia" aria-pressed="false"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-picture-in-picture-2-line"/></svg></button>
-      <button id="arrangeBtn" title="Reordenar piezas sueltas" aria-label="Reordenar piezas sueltas"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-layout-grid-line"/></svg></button>
-      <button id="selectBtn" title="Selección múltiple (S)" aria-label="Selección múltiple" aria-pressed="false"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-checkbox-multiple-line"/></svg><span id="selCount" class="badge" hidden></span></button>
-      <button id="lockBtn" title="Bloquear tablero (B)" aria-label="Bloquear tablero" aria-pressed="false"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-lock-unlock-line"/></svg></button>
-      <button id="soundBtn" title="Sonido (M)" aria-label="Sonido" aria-pressed="true"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-volume-up-line"/></svg></button>
+    <div id="tools" role="toolbar" aria-label="Herramientas" data-i18n-aria="tools">
+      <button id="imageBtn" title="Imagen de referencia (I)" aria-label="Imagen de referencia" data-i18n-title="image.title" data-i18n-aria="image.aria" aria-pressed="false"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-picture-in-picture-2-line"/></svg></button>
+      <button id="arrangeBtn" title="Reordenar piezas sueltas" aria-label="Reordenar piezas sueltas" data-i18n-title="arrange.title" data-i18n-aria="arrange.title"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-layout-grid-line"/></svg></button>
+      <button id="selectBtn" title="Selección múltiple (S)" aria-label="Selección múltiple" data-i18n-title="select.title" data-i18n-aria="select.aria" aria-pressed="false"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-checkbox-multiple-line"/></svg><span id="selCount" class="badge" hidden></span></button>
+      <button id="lockBtn" title="Bloquear tablero (B)" aria-label="Bloquear tablero" data-i18n-title="lock.title" data-i18n-aria="lock.aria" aria-pressed="false"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-lock-unlock-line"/></svg></button>
+      <button id="soundBtn" title="Sonido (M)" aria-label="Sonido" data-i18n-title="sound.title" data-i18n-aria="sound.aria" aria-pressed="true"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-volume-up-line"/></svg></button>
     </div>
     <!-- Imagen de referencia en una ventanita flotante (se arrastra por la barra y se cambia de tamaño por la esquina) -->
     <div id="preview" hidden>
       <div class="pv-head" id="pvHead">
-        <span>Imagen</span>
-        <button id="pvExpand" title="Ampliar para ver con detalle" aria-label="Ampliar"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-expand-diagonal-line"/></svg></button>
-        <button id="pvClose" title="Cerrar (I)" aria-label="Cerrar"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-close-line"/></svg></button>
+        <span data-i18n="pv.title">Imagen</span>
+        <button id="pvExpand" title="Ampliar para ver con detalle" aria-label="Ampliar" data-i18n-title="pv.expand" data-i18n-aria="pv.expand.aria"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-expand-diagonal-line"/></svg></button>
+        <button id="pvClose" title="Cerrar (I)" aria-label="Cerrar" data-i18n-title="pv.close" data-i18n-aria="close"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-close-line"/></svg></button>
       </div>
-      <canvas id="pvCv" title="Clic para ampliar"></canvas>
+      <canvas id="pvCv" title="Clic para ampliar" data-i18n-title="pv.canvas"></canvas>
     </div>
     <!-- Imagen ampliada a pantalla completa con zoom -->
     <div id="viewer" hidden>
       <canvas id="vwCv"></canvas>
       <div class="vw-bar">
-        <button id="vwOut" title="Alejar" aria-label="Alejar"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-zoom-out-line"/></svg></button>
-        <button id="vwFit" title="Ver completa" aria-label="Ver completa"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-fullscreen-line"/></svg></button>
-        <button id="vwIn" title="Acercar" aria-label="Acercar"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-zoom-in-line"/></svg></button>
-        <button id="vwClose" title="Cerrar (Esc)" aria-label="Cerrar"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-close-line"/></svg></button>
+        <button id="vwOut" title="Alejar" aria-label="Alejar" data-i18n-title="vw.out" data-i18n-aria="vw.out"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-zoom-out-line"/></svg></button>
+        <button id="vwFit" title="Ver completa" aria-label="Ver completa" data-i18n-title="vw.fit" data-i18n-aria="vw.fit"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-fullscreen-line"/></svg></button>
+        <button id="vwIn" title="Acercar" aria-label="Acercar" data-i18n-title="vw.in" data-i18n-aria="vw.in"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-zoom-in-line"/></svg></button>
+        <button id="vwClose" title="Cerrar (Esc)" aria-label="Cerrar" data-i18n-title="vw.close" data-i18n-aria="close"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-close-line"/></svg></button>
       </div>
     </div>
     <div id="hint"></div>
     <div id="solved" hidden>
       <div class="card">
-        <h1><svg class="ri trophy" aria-hidden="true"><use href="icons.svg#ri-trophy-line"/></svg> ¡Completado!</h1>
+        <h1><svg class="ri trophy" aria-hidden="true"><use href="icons.svg#ri-trophy-line"/></svg> <span data-i18n="solved.title">¡Completado!</span></h1>
         <p id="solvedTime"></p>
-        <button id="againBtn" class="primary">Nueva partida</button>
-        <button id="closeSolved">Ver el rompecabezas</button>
+        <button id="againBtn" class="primary" data-i18n="again">Nueva partida</button>
+        <button id="closeSolved" data-i18n="see">Ver el rompecabezas</button>
       </div>
     </div>
     <div id="toast" hidden></div>
@@ -213,18 +213,25 @@
 
   <!-- Engrane flotante de ajustes (abajo a la derecha, en todas las pantallas) -->
   <div id="settings">
-    <div id="settingsPanel" role="dialog" aria-label="Ajustes" hidden>
-      <h3>Tema</h3>
-      <div class="theme-options" role="group" aria-label="Tema">
-        <button data-theme-pref="system" title="Usar el tema de tu sistema"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-computer-line"/></svg> Sistema</button>
-        <button data-theme-pref="light"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-sun-line"/></svg> Claro</button>
-        <button data-theme-pref="dark"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-moon-line"/></svg> Oscuro</button>
+    <div id="settingsPanel" role="dialog" aria-label="Ajustes" data-i18n-aria="settings" hidden>
+      <h3 data-i18n="theme">Tema</h3>
+      <div class="theme-options" role="group" aria-label="Tema" data-i18n-aria="theme">
+        <button data-theme-pref="system" title="Usar el tema de tu sistema" data-i18n-title="theme.system.title"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-computer-line"/></svg> <span data-i18n="theme.system">Sistema</span></button>
+        <button data-theme-pref="light"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-sun-line"/></svg> <span data-i18n="theme.light">Claro</span></button>
+        <button data-theme-pref="dark"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-moon-line"/></svg> <span data-i18n="theme.dark">Oscuro</span></button>
+      </div>
+      <h3 data-i18n="language">Idioma</h3>
+      <div class="theme-options lang-options" role="group" aria-label="Idioma" data-i18n-aria="language">
+        <button data-lang="es" lang="es">Español</button>
+        <button data-lang="en" lang="en">English</button>
       </div>
       <a class="source-link" href="mailto:[correo eliminado]"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-mail-line"/></svg> [correo eliminado]</a>
     </div>
-    <button id="gearBtn" title="Ajustes" aria-label="Ajustes" aria-expanded="false"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-settings-3-line"/></svg></button>
+    <button id="gearBtn" title="Ajustes" aria-label="Ajustes" data-i18n-aria="settings" aria-expanded="false"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-settings-3-line"/></svg></button>
   </div>
 
+  <script src="i18n.js"></script>
+  <script>JadriI18n.apply()</script>
   <script src="/socket.io/socket.io.js"></script>
   <script src="geometry.js"></script>
   <script src="client.js"></script>

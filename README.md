@@ -42,6 +42,10 @@ Barra a la izquierda (abajo en celulares):
 - **Bloquear tablero (B):** la vista ya no se mueve ni hace zoom (para no moverla por accidente).
 - **Sonido (M):** sonido al encajar piezas y al completar el rompecabezas. Al encajar, las piezas también destellan.
 
+## Idiomas
+
+El sitio está en español e inglés. Se elige solo según el idioma del navegador; se cambia desde el engrane (⚙ → Idioma) o con `?lang=en` / `?lang=es` en la dirección, y la elección se recuerda. Los textos están en `public/i18n.js`: en el HTML se marcan con `data-i18n` (y `data-i18n-title`, `-aria`, `-placeholder`, `-desc`) y en el código se usan con `t('clave')`.
+
 La geometría está en `public/geometry.js` y la usan tanto el servidor como el navegador: con la misma "receta" (forma, bordes, cantidad, semilla) los dos generan exactamente las mismas piezas.
 
 ## Partidas guardadas

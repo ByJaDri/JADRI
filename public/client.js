@@ -8,6 +8,7 @@
   let S = 2;
   // En celulares y tablets hay mucha menos memoria para canvas: texturas más chicas
   const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
+  const I = window.JadriI18n, t = I.t; // idiomas (español / inglés)
   const TEXTURE_BUDGET = IS_TOUCH ? 60e6 : 160e6; // bytes aprox. para todas las piezas
   const MAX_IMAGE_SIDE = IS_TOUCH ? 2048 : 4096;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -62,7 +63,7 @@
     localStorage.setItem('jadri-sound', on ? 'on' : 'off');
     renderSoundBtn();
     if (on) { unlockAudio(); setTimeout(() => playSnap(true), 30); }
-    toast(on ? 'Sonido activado' : 'Sonido desactivado');
+    toast(t(on ? 'sound.on' : 'sound.off'));
   }
   function renderSoundBtn() {
     $('soundBtn').classList.toggle('off', !soundOn);
@@ -75,7 +76,6 @@
 
   // ---------------- Tema (claro / oscuro / sistema) ----------------
   const T = window.JadriTheme;
-  const THEME_NAMES = { system: 'Sistema', light: 'Claro', dark: 'Oscuro' };
   let colors = {};
   function readColors() {
     const cs = getComputedStyle(document.documentElement);
@@ -85,7 +85,7 @@
   }
   function renderThemeUI() {
     for (const b of document.querySelectorAll('[data-theme-pref]')) b.classList.toggle('on', b.dataset.themePref === T.pref);
-    $('gearBtn').title = `Ajustes · Tema: ${THEME_NAMES[T.pref]}`;
+    $('gearBtn').title = t('settings.theme', { theme: t('theme.' + T.pref) });
   }
   for (const b of document.querySelectorAll('[data-theme-pref]')) b.onclick = () => T.set(b.dataset.themePref);
 
@@ -109,7 +109,7 @@
   if (params.get('sala')) { $('code').value = params.get('sala').toUpperCase(); $('code').focus(); }
 
   const getName = () => {
-    const n = $('name').value.trim() || 'Jugador';
+    const n = $('name').value.trim() || t('name.default');
     localStorage.setItem('jadri-name', n);
     return n;
   };
@@ -131,14 +131,14 @@
     saveRecent(loadRecent().filter(g => g.code !== code));
     renderRecent();
   }
-  function ago(t) {
-    const m = Math.round((Date.now() - t) / 60000);
-    if (m < 1) return 'hace un momento';
-    if (m < 60) return `hace ${m} min`;
+  function ago(at) {
+    const m = Math.round((Date.now() - at) / 60000);
+    if (m < 1) return t('ago.now');
+    if (m < 60) return t('ago.min', { n: m });
     const h = Math.round(m / 60);
-    if (h < 24) return `hace ${h} h`;
+    if (h < 24) return t('ago.h', { n: h });
     const d = Math.round(h / 24);
-    return `hace ${d} día${d === 1 ? '' : 's'}`;
+    return d === 1 ? t('ago.d1') : t('ago.d', { n: d });
   }
   function renderRecent() {
     const list = loadRecent();
@@ -152,7 +152,7 @@
       const code = document.createElement('b');
       code.textContent = g.code;
       const meta = document.createElement('span');
-      meta.textContent = `${g.n} piezas · ${g.pct >= 100 ? 'completado' : g.pct + '%'} · ${ago(g.at)}`;
+      meta.textContent = t('recent.meta', { n: g.n, state: g.pct >= 100 ? t('recent.done') : g.pct + '%', ago: ago(g.at) });
       info.append(code, meta);
       const bar = document.createElement('div');
       bar.className = 'recent-bar';
@@ -160,12 +160,12 @@
       bar.firstChild.style.width = Math.min(100, g.pct) + '%';
       const go = document.createElement('button');
       go.className = 'primary';
-      go.textContent = g.pct >= 100 ? 'Ver' : 'Continuar';
+      go.textContent = t(g.pct >= 100 ? 'recent.see' : 'recent.continue');
       go.onclick = () => { $('code').value = g.code; $('joinBtn').click(); };
       const del = document.createElement('button');
       del.className = 'icon';
-      del.title = 'Quitar de la lista';
-      del.setAttribute('aria-label', 'Quitar de la lista');
+      del.title = t('recent.remove');
+      del.setAttribute('aria-label', t('recent.remove'));
       del.innerHTML = '<svg class="ri" aria-hidden="true"><use href="icons.svg#ri-close-line"/></svg>';
       del.onclick = () => forgetGame(g.code);
       row.append(info, bar, go, del);
@@ -192,11 +192,11 @@
     let n;
     if ($('size').value === 'custom') {
       const raw = $('customCount').value.trim();
-      if (!raw) return { error: 'Escribe cuántas piezas quieres' };
-      if (!/^\d+$/.test(raw)) return { error: 'Usa solo números enteros' };
+      if (!raw) return { error: t('err.count') };
+      if (!/^\d+$/.test(raw)) return { error: t('err.int') };
       n = parseInt(raw, 10);
-      if (n < MIN_PIECES) return { error: `Mínimo ${MIN_PIECES} piezas` };
-      if (n > MAX_PIECES) return { error: `Máximo ${MAX_PIECES} piezas` };
+      if (n < MIN_PIECES) return { error: t('err.min', { n: MIN_PIECES }) };
+      if (n > MAX_PIECES) return { error: t('err.max', { n: MAX_PIECES }) };
     } else {
       n = +$('size').value;
     }
@@ -225,9 +225,9 @@
     const info = $('gridInfo');
     info.classList.toggle('bad', !!r.error);
     if (r.error) { info.textContent = r.error; return; }
-    let txt = `Se armará con ${r.count} piezas`;
+    let txt = t('grid.info', { n: r.count });
     if (r.spec.shape === 'grid') txt += ` (${r.grid.cols} × ${r.grid.rows})`;
-    if (r.count !== r.n) txt += ` — lo más cercano a ${r.n} que permite esta forma`;
+    if (r.count !== r.n) txt += t('grid.near', { n: r.n });
     info.textContent = txt;
   }
 
@@ -238,7 +238,7 @@
     upload = null;
     const f = $('file').files[0];
     if (f) {
-      try { upload = await loadUpload(f); } catch { showErr('No se pudo leer la imagen'); }
+      try { upload = await loadUpload(f); } catch { showErr(t('err.readImg')); }
     }
     updateGridInfo();
   };
@@ -250,19 +250,19 @@
     if (r.error) return showErr(r.error);
     let image;
     if ($('imgType').value === 'upload') {
-      if (!upload) return showErr('Elige una imagen primero');
+      if (!upload) return showErr(t('err.pickImg'));
       image = { type: 'data', data: upload.data };
     } else {
       image = { type: 'proc', seed: (Math.random() * 2 ** 31) | 0 };
     }
     $('createBtn').disabled = true;
-    $('createBtn').textContent = 'Preparando piezas…';
+    $('createBtn').textContent = t('preparing');
     socket.emit('create', { name: getName(), spec: r.spec, opts: MODES[$('mode').value], image });
   };
 
   $('joinBtn').onclick = () => {
     const c = $('code').value.trim().toUpperCase();
-    if (c.length < 4) return showErr('Escribe el código de 4 letras');
+    if (c.length < 4) return showErr(t('err.code'));
     showErr('');
     pendingJoin = c;
     socket.emit('join', { code: c, name: getName() });
@@ -478,7 +478,7 @@
       el.className = 'chip';
       const dot = document.createElement('i');
       dot.style.background = p.color;
-      el.append(dot, p.name + (p.id === myId ? ' (tú)' : ''));
+      el.append(dot, p.name + (p.id === myId ? t('you') : ''));
       $('players').append(el);
     }
   }
@@ -506,15 +506,35 @@
   }
 
   function showSolved() {
-    $('solvedTime').textContent = 'Lo armaron en ' + fmt(room.solvedMs) + ' de juego.';
+    $('solvedTime').textContent = t('solved.time', { time: fmt(room.solvedMs) });
     $('solved').hidden = false;
   }
 
+  function renderHint() {
+    if (!room) return;
+    $('hint').textContent = IS_TOUCH
+      ? t('hint.touch') + (room.opts.rotate ? t('hint.touch.rot') : '')
+      : t('hint.desk') + (room.opts.rotate ? t('hint.desk.rot') : '') + t('hint.desk.keys');
+  }
+
+  // ---------------- Idioma ----------------
+  function renderLangUI() {
+    for (const b of document.querySelectorAll('[data-lang]')) b.classList.toggle('on', b.dataset.lang === I.lang);
+  }
+  for (const b of document.querySelectorAll('[data-lang]')) b.onclick = () => I.set(b.dataset.lang);
+  I.onChange(() => {
+    renderLangUI(); renderThemeUI(); updateGridInfo(); renderRecent();
+    if (room) { renderHint(); renderPlayers(); if (room.solvedMs != null) $('solvedTime').textContent = t('solved.time', { time: fmt(room.solvedMs) }); }
+    if (!$('err').textContent) return;
+    showErr(''); // el mensaje anterior quedó en el otro idioma
+  });
+  renderLangUI();
+
   // ---------------- Red ----------------
   socket.on('errorMsg', m => {
-    showErr(m);
+    showErr(typeof m === 'string' ? m : t(m.key, m));
     $('createBtn').disabled = false;
-    $('createBtn').textContent = 'Crear sala';
+    $('createBtn').textContent = t('create.title');
     if (pendingJoin) { forgetGame(pendingJoin); pendingJoin = null; }
   });
 
@@ -529,7 +549,7 @@
     selected.clear(); anims.length = 0;
     const geo = G.generate(st.spec); // misma receta = mismas piezas que el servidor
     if (geo.pieces.length !== st.pieces.length) {
-      showErr('No se pudo reconstruir el rompecabezas de esta sala');
+      showErr(t('err.rebuild'));
       return;
     }
     room = st; myId = st.you;
@@ -542,7 +562,7 @@
     history.replaceState(null, '', '?sala=' + st.code);
     computeS();
     try { img = await loadImage(st.image, st.W, st.H); }
-    catch { showErr('No se pudo cargar la imagen de la sala'); return; }
+    catch { showErr(t('err.loadImg')); return; }
     buildPieces(geo);
     $('lobby').hidden = true;
     $('game').hidden = false;
@@ -552,11 +572,7 @@
     $('ghostBtn').hidden = room.opts.noGuide || room.opts.noFrame;
     $('imageBtn').hidden = room.opts.noGuide;
     closeViewer(); setPreviewOpen(false);
-    $('hint').textContent = IS_TOUCH
-      ? 'Arrastra piezas · Arrastra el fondo para moverte · Pellizca para zoom' +
-        (room.opts.rotate ? ' · Doble toque para girar' : '')
-      : 'Arrastra piezas · Rueda para zoom · Shift + arrastrar: seleccionar varias' +
-        (room.opts.rotate ? ' · Girar: clic derecho o R' : '') + ' · I imagen · S selección · B bloquear · M sonido';
+    renderHint();
     resize(); fitView(); renderPlayers(); updateProgress(); renderSelection(); renderSoundBtn();
     $('solved').hidden = true;
     if (st.solvedMs != null) showSolved();
@@ -613,8 +629,8 @@
     if (!room) return;
     applyPieces(pieces);
     if (pieces.length) bringIdsToTop(new Set(pieces.map(p => p.id)));
-    if (by === myId) toast(pieces.length ? `Se reordenaron ${pieces.length} piezas sueltas` : 'No hay piezas sueltas para reordenar');
-    else if (pieces.length) toast(`${name} reordenó las piezas sueltas`);
+    if (by === myId) toast(pieces.length ? t('arranged.me', { n: pieces.length }) : t('arranged.none'));
+    else if (pieces.length) toast(t('arranged.other', { name }));
     dirty = true;
   });
 
@@ -629,7 +645,7 @@
   socket.on('cursor', ({ id, x, y }) => { cursors.set(id, { x, y }); dirty = true; });
   socket.on('cursorGone', ({ id }) => { cursors.delete(id); dirty = true; });
 
-  socket.on('disconnect', () => { if (room) toast('Conexión perdida… reconectando'); });
+  socket.on('disconnect', () => { if (room) toast(t('disconnected')); });
 
   // ---------------- Vista y dibujo ----------------
   function resize() {
@@ -815,7 +831,7 @@
     const by = locks.get(p.g);
     if (by && by !== myId) {
       const pl = players.get(by);
-      return toast((pl ? pl.name : 'Alguien') + ' está moviendo esa pieza');
+      return toast(t('moving', { name: pl ? pl.name : t('someone') }));
     }
     socket.emit('rotate', { id: p.id });
   }
@@ -858,8 +874,7 @@
     $('selectBtn').classList.toggle('on', on);
     $('selectBtn').setAttribute('aria-pressed', String(on));
     if (!on) clearSelection();
-    toast(on ? (IS_TOUCH ? 'Selección: toca piezas o arrastra un rectángulo' : 'Selección: haz clic en piezas o arrastra un rectángulo')
-             : 'Selección múltiple desactivada');
+    toast(t(on ? (IS_TOUCH ? 'select.on.touch' : 'select.on.desk') : 'select.off'));
     dirty = true;
   }
   function setBoardLocked(on) {
@@ -867,7 +882,7 @@
     $('lockBtn').classList.toggle('on', on);
     $('lockBtn').setAttribute('aria-pressed', String(on));
     $('lockBtn').querySelector('use').setAttribute('href', 'icons.svg#ri-' + (on ? 'lock-line' : 'lock-unlock-line'));
-    toast(on ? 'Tablero bloqueado: no se mueve ni hace zoom' : 'Tablero desbloqueado');
+    toast(t(on ? 'lock.on' : 'lock.off'));
   }
 
   // Empieza a arrastrar `p` (y, si multi, todos los grupos seleccionados)
@@ -982,7 +997,7 @@
     if (p) {
       if (lockedByOther(p.g)) {
         const pl = players.get(locks.get(p.g));
-        toast((pl ? pl.name : 'Alguien') + ' está moviendo esa pieza');
+        toast(t('moving', { name: pl ? pl.name : t('someone') }));
         return;
       }
       if (sel) { pending = { id: p.id, wx, wy, sx: e.clientX, sy: e.clientY }; return; }
@@ -1254,21 +1269,22 @@
   // En celulares abre el menú de compartir del sistema (WhatsApp, Messenger…); en computadora copia el enlace
   const CAN_SHARE = IS_TOUCH && typeof navigator.share === 'function';
   if (CAN_SHARE) {
-    $('copyBtn').title = 'Compartir enlace para invitar';
-    $('copyBtn').querySelector('.lbl').textContent = ' Invitar';
     $('copyBtn').querySelector('use').setAttribute('href', 'icons.svg#ri-share-line');
   }
+  $('copyBtn').dataset.i18nTitle = CAN_SHARE ? 'share.title' : 'copy.title';
+  $('copyBtn').querySelector('.lbl').dataset.i18n = CAN_SHARE ? 'share.btn' : 'copy.btn';
+  I.apply($('hud'));
   $('copyBtn').onclick = async () => {
     const link = location.origin + '/?sala=' + room.code;
     if (CAN_SHARE) {
       try {
-        await navigator.share({ title: 'JADRI Puzzles', text: '¡Ven a armar un rompecabezas conmigo! Sala ' + room.code, url: link });
+        await navigator.share({ title: 'JADRI Puzzles', text: t('share.text', { code: room.code }), url: link });
         return;
       } catch (e) {
         if (e.name === 'AbortError') return; // cerró el menú sin compartir
       }
     }
-    try { await navigator.clipboard.writeText(link); toast('Enlace copiado: ' + link); }
+    try { await navigator.clipboard.writeText(link); toast(t('copied', { link })); }
     catch { toast(link); }
   };
   $('ghostBtn').onclick = () => {
