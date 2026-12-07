@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /socket.io/
+
+Sitemap: https://jadri.io/sitemap.xml

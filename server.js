@@ -27,6 +27,11 @@ fs.mkdirSync(ROOMS_DIR, { recursive: true });
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 12e6 });
+// Los enlaces de sala (/?sala=ABCD) son la misma portada: que los buscadores no los indexen
+app.use((req, res, next) => {
+  if (req.query.sala) res.set('X-Robots-Tag', 'noindex, follow');
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 const rooms = new Map(); // salas cargadas en memoria
