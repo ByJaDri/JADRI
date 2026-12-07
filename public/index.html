@@ -170,7 +170,6 @@
       <div class="room"><span data-i18n="room">Sala</span> <b id="roomCode"></b>
         <button id="copyBtn" title="Copiar enlace para invitar"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-link"/></svg><span class="lbl"> Copiar enlace</span></button>
       </div>
-      <div id="players"></div>
       <div class="progress"><div id="bar"></div><span id="pct">0%</span></div>
       <div id="timer">00:00</div>
       <button id="ghostBtn" title="Mostrar la imagen de referencia en el marco" data-i18n-title="ghost.title"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-image-line"/></svg><span class="lbl" data-i18n="ghost.btn"> Ver guía</span></button>
@@ -183,6 +182,15 @@
       <button id="selectBtn" title="Selección múltiple (S)" aria-label="Selección múltiple" data-i18n-title="select.title" data-i18n-aria="select.aria" aria-pressed="false"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-checkbox-multiple-line"/></svg><span id="selCount" class="badge" hidden></span></button>
       <button id="lockBtn" title="Bloquear tablero (B)" aria-label="Bloquear tablero" data-i18n-title="lock.title" data-i18n-aria="lock.aria" aria-pressed="false"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-lock-unlock-line"/></svg></button>
       <button id="soundBtn" title="Sonido (M)" aria-label="Sonido" data-i18n-title="sound.title" data-i18n-aria="sound.aria" aria-pressed="true"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-volume-up-line"/></svg></button>
+    </div>
+    <!-- Lista de jugadores (arriba a la izquierda; se puede plegar) -->
+    <div id="playersBox">
+      <button id="playersHead" aria-expanded="true" aria-controls="players">
+        <svg class="ri" aria-hidden="true"><use href="icons.svg#ri-group-line"/></svg>
+        <span data-i18n="players">Jugadores</span> <span id="playersCount" class="count"></span>
+        <svg class="ri chev" aria-hidden="true"><use href="icons.svg#ri-arrow-down-s-line"/></svg>
+      </button>
+      <ul id="players"></ul>
     </div>
     <!-- Imagen de referencia en una ventanita flotante (se arrastra por la barra y se cambia de tamaño por la esquina) -->
     <div id="preview" hidden>

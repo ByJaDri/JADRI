@@ -508,17 +508,52 @@
     rememberGame(pct);
   }
 
+  // Lista de jugadores, uno por renglón (tú primero)
   function renderPlayers() {
-    $('players').innerHTML = '';
-    for (const p of players.values()) {
-      const el = document.createElement('span');
-      el.className = 'chip';
+    const list = $('players');
+    list.innerHTML = '';
+    const all = [...players.values()].sort((a, b) => (b.id === myId) - (a.id === myId));
+    for (const p of all) {
+      const li = document.createElement('li');
       const dot = document.createElement('i');
       dot.style.background = p.color;
-      el.append(dot, p.name + (p.id === myId ? t('you') : ''));
-      $('players').append(el);
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = p.name;
+      li.title = p.name;
+      li.append(dot, nm);
+      if (p.id === myId) {
+        li.className = 'me';
+        const you = document.createElement('span');
+        you.className = 'you';
+        you.textContent = t('you');
+        li.append(you);
+      }
+      list.append(li);
     }
+    $('playersCount').textContent = all.length;
+    placePlayersBox();
   }
+  // Debajo de la barra superior y sin tapar la barra de herramientas
+  function placePlayersBox() {
+    const box = $('playersBox');
+    const top = Math.round($('hud').getBoundingClientRect().bottom) + 8;
+    box.style.top = top + 'px';
+    const tools = $('tools').getBoundingClientRect();
+    const toolsBelow = tools.left < 230 && tools.top > top; // escritorio: barra a la izquierda
+    const limit = toolsBelow && tools.width < 80 ? tools.top - 10 : innerHeight * 0.45;
+    box.style.maxHeight = Math.max(80, limit - top) + 'px';
+  }
+  const PLAYERS_KEY = 'jadri-players-open';
+  function setPlayersOpen(open) {
+    $('players').hidden = !open;
+    $('playersHead').setAttribute('aria-expanded', String(open));
+    localStorage.setItem(PLAYERS_KEY, open ? '1' : '0');
+  }
+  $('playersHead').onclick = () => setPlayersOpen($('players').hidden);
+  // En celular empieza plegada para no tapar la mesa
+  setPlayersOpen((localStorage.getItem(PLAYERS_KEY) ?? (IS_TOUCH ? '0' : '1')) === '1');
+  addEventListener('resize', () => { if (room) placePlayersBox(); });
 
   const fmt = ms => {
     const s = Math.floor(ms / 1000);

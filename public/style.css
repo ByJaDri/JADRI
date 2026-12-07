@@ -180,9 +180,23 @@ button.icon:hover { color: var(--danger); background: transparent; }
 #hud button { padding: 5px 10px; font-size: 13px; }
 #hud button .ri { width: 15px; height: 15px; vertical-align: -3px; }
 .room b { letter-spacing: .15em; margin: 0 6px; }
-#players { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
-.chip { display: inline-flex; align-items: center; gap: 6px; background: var(--track); border-radius: 999px; padding: 3px 10px 3px 6px; font-size: 13px; }
-.chip i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+#hud .progress { margin-left: auto; }
+#playersBox { position: absolute; left: 10px; top: 70px; width: 200px; background: var(--hud-bg); backdrop-filter: blur(6px);
+  border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+#playersHead { display: flex; align-items: center; gap: 6px; width: 100%; background: transparent; border: 0; border-radius: 0;
+  padding: 7px 10px; font-size: 13px; font-weight: 600; text-align: left; }
+#playersHead:hover { background: var(--btn); }
+#playersHead .ri { width: 16px; height: 16px; flex: none; }
+#playersHead .count { color: var(--muted); font-weight: 400; }
+#playersHead .chev { margin-left: auto; transition: transform .2s; }
+#playersHead[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+#players { list-style: none; margin: 0; padding: 2px 6px 6px; overflow-y: auto; min-height: 0; }
+#players[hidden] { display: none; }
+#players li { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; font-size: 13px; }
+#players li.me { background: var(--track); }
+#players li i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+#players li .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#players li .you { color: var(--muted); font-size: 12px; flex: none; }
 .progress { position: relative; width: 140px; height: 20px; background: var(--track); border-radius: 999px; overflow: hidden; }
 #bar { height: 100%; width: 0; background: linear-gradient(90deg, #3ddc97, #4f8bff); transition: width .3s; }
 #pct { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
@@ -241,9 +255,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   #hud .lbl { display: none; }
   .room b { margin: 0 4px; }
   .progress { width: 80px; flex: 1; }
-  #players { order: 10; flex-basis: 100%; gap: 4px; }
-  #players:empty { display: none; }
-  .chip { font-size: 12px; padding: 2px 8px 2px 5px; }
+  #playersBox { left: 6px; width: 170px; }
+  #hud .progress { margin-left: 0; }
   #hint { left: 8px; right: 70px; transform: none; white-space: normal; text-align: center; border-radius: 10px; }
   #preview { right: 8px; width: 170px; height: 140px; resize: none; }
   #game #toast { top: auto; bottom: 118px; max-width: 90%; text-align: center; }
