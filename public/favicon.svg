@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Pieza de rompecabezas: cuerpo verde (J) con pestaña roja (D) -->
+  <path d="M8 20 H22 a8 8 0 1 1 12 0 H48 V56 H8 Z" fill="#3ddc97" stroke="#0f5c3c" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M48 32 a8 8 0 1 1 0 12" fill="#ff4d5e" stroke="#8a1f2b" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M48 32 V44" stroke="#0f5c3c" stroke-width="3"/>
+</svg>

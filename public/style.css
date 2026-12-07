@@ -86,6 +86,7 @@ h1 { margin: 0 0 4px; font-size: 28px; }
 .logo span { display: inline-block; }
 .logo .j { color: var(--green); transform: rotate(-14deg) translateY(2px); }
 .logo .d { color: var(--red); transform: rotate(12deg); }
+.logo .logo-sub { font-size: .5em; font-weight: 600; letter-spacing: .2em; color: var(--muted); text-transform: uppercase; margin-left: 4px; }
 h2 { margin: 0 0 12px; font-size: 16px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .sub { margin: 0 0 20px; color: var(--muted); }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 14px; color: var(--label); }
