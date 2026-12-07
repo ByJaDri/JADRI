@@ -34,6 +34,60 @@ app.use((req, res, next) => {
 });
 app.use(express.static(path.join(__dirname, 'public')));
 
+// ---------------- Prueba de interés: rompecabezas impreso ----------------
+// Cada clic en "¿Lo quieres impreso?" y cada formulario enviado se agrega como una línea JSON.
+// Para ver el resumen: /api/print-interest?key=... (variable de entorno ADMIN_KEY; sin ella está apagado).
+const crypto = require('crypto');
+const INTEREST_FILE = path.join(DATA_DIR, 'print-interest.jsonl');
+const PRINT_SIZES = ['252', '500', '1000', 'unsure'];
+const PRINT_PRICES = ['lt20', '20-30', '30-40', 'gt40'];
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+const interestHits = new Map(); // ip -> [tiempos], para frenar abusos (no se guarda la ip)
+app.set('trust proxy', 1); // Railway pasa la ip real del visitante en X-Forwarded-For
+
+app.post('/api/print-interest', express.json({ limit: '4kb' }), (req, res) => {
+  const now = Date.now();
+  const hits = (interestHits.get(req.ip) || []).filter(t => now - t < 3600e3);
+  if (hits.length >= 30) return res.status(429).json({ ok: false });
+  hits.push(now); interestHits.set(req.ip, hits);
+
+  const b = req.body || {};
+  const code = CODE_RE.test(b.code) ? b.code : null;
+  const entry = { at: new Date(now).toISOString(), type: b.type === 'form' ? 'form' : 'click', code,
+    lang: b.lang === 'en' ? 'en' : 'es' };
+  const room = code && rooms.get(code);
+  if (room) Object.assign(entry, { pieces: room.pieces.length, shape: room.spec.shape, photo: room.image.type === 'data' });
+  if (entry.type === 'form') {
+    const email = String(b.email || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email) || email.length > 254) return res.status(400).json({ ok: false, error: 'email' });
+    entry.email = email;
+    entry.size = PRINT_SIZES.includes(b.size) ? b.size : 'unsure';
+    entry.price = PRINT_PRICES.includes(b.price) ? b.price : null;
+    entry.note = String(b.note || '').slice(0, 500);
+  }
+  fs.appendFile(INTEREST_FILE, JSON.stringify(entry) + '\n', err => {
+    if (err) { console.error('No se pudo guardar el interés', err.message); return res.status(500).json({ ok: false }); }
+    res.json({ ok: true });
+  });
+});
+
+app.get('/api/print-interest', (req, res) => {
+  const key = String(req.query.key || req.get('x-admin-key') || '');
+  const admin = process.env.ADMIN_KEY || '';
+  const same = admin && key.length === admin.length && crypto.timingSafeEqual(Buffer.from(key), Buffer.from(admin));
+  if (!same) return res.status(404).end();
+  let rows = [];
+  try { rows = fs.readFileSync(INTEREST_FILE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch {}
+  const forms = rows.filter(r => r.type === 'form');
+  const count = (list, k) => list.reduce((o, r) => (o[r[k]] = (o[r[k]] || 0) + 1, o), {});
+  res.set('Cache-Control', 'no-store').json({
+    clicks: rows.length - forms.length, forms: forms.length,
+    uniqueEmails: new Set(forms.map(f => f.email)).size,
+    bySize: count(forms, 'size'), byPrice: count(forms, 'price'), byLang: count(forms, 'lang'),
+    entries: forms,
+  });
+});
+
 const rooms = new Map(); // salas cargadas en memoria
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r1 = v => Math.round(v * 10) / 10;

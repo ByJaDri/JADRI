@@ -194,6 +194,15 @@ button.icon:hover { color: var(--danger); background: transparent; }
 #solved .card { text-align: center; width: min(380px, 90%); }
 #solved .trophy { color: #ffc94d; width: 1.1em; height: 1.1em; vertical-align: -0.15em; }
 #solved button { margin: 6px; }
+#solved .print-offer { display: block; margin: 14px auto 0; background: transparent; border: 1px dashed var(--input-border); color: var(--muted); font-size: 13px; }
+#solved .print-offer:hover { color: var(--accent); border-color: var(--accent); }
+#solved #printBox { text-align: left; width: min(420px, 92%); max-height: 92vh; overflow: auto; }
+#printBox h2, #printThanks h2 { text-transform: none; letter-spacing: 0; color: var(--text); font-size: 18px; }
+#printBox .print-intro { margin: 0 0 14px; color: var(--legend); font-size: 14px; line-height: 1.45; }
+#printBox textarea { background: var(--input-bg); border: 1px solid var(--input-border); border-radius: 8px; padding: 8px 10px; width: 100%; font: inherit; color: inherit; resize: vertical; }
+#printBox .print-legal { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+#printBox .print-err { margin: 0 0 8px; min-height: 1em; font-size: 13px; color: var(--danger); }
+#printBox button { margin: 6px 6px 0 0; }
 /* Barra de herramientas del juego (izquierda) */
 #tools { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px;
   background: var(--hud-bg); backdrop-filter: blur(6px); border: 1px solid var(--border); border-radius: 12px; padding: 6px; }

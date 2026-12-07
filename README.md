@@ -52,6 +52,13 @@ El sitio está en español e inglés. Se elige solo según el idioma del navegad
 
 La geometría está en `public/geometry.js` y la usan tanto el servidor como el navegador: con la misma "receta" (forma, bordes, cantidad, semilla) los dos generan exactamente las mismas piezas.
 
+## Prueba de interés: rompecabezas impreso
+
+Al completar un rompecabezas aparece "Llévatelo a casa: ¿lo quieres impreso?". Todavía no se vende nada: solo se pregunta correo, tamaño y cuánto pagarían, para medir si hay demanda.
+
+- Las respuestas (y los clics en el botón, aunque no llenen el formulario) se guardan en `print-interest.jsonl` dentro de la carpeta de datos (en Railway, el Volume).
+- Para ver el resumen: define la variable de entorno `ADMIN_KEY` en Railway con una clave larga y abre `https://jadri.io/api/print-interest?key=TU_CLAVE`. Sin `ADMIN_KEY` la página no existe (404).
+
 ## Partidas guardadas
 
 - Cada partida se guarda sola en `data/rooms/` (un `.json` con las piezas y un `.img` si se subió una foto).

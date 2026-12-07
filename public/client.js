@@ -544,6 +544,7 @@
 
   function showSolved() {
     $('solvedTime').textContent = t('solved.time', { time: fmt(room.solvedMs) });
+    showPrintStep('offer');
     $('solved').hidden = false;
   }
 
@@ -1338,4 +1339,45 @@
   $('againBtn').onclick = () => { location.href = '/'; };
   $('exitBtn').onclick = () => { location.href = '/'; };
   $('closeSolved').onclick = () => { $('solved').hidden = true; };
+
+  // ---- Prueba de interés: rompecabezas impreso (todavía no se vende) ----
+  const solvedCard = $('solved').querySelector('.card');
+  const printSent = () => sessionStorage.getItem('jadri-print-' + room.code) === 'sent';
+  const showPrintStep = step => { // 'offer' | 'form' | 'thanks'
+    solvedCard.hidden = step !== 'offer';
+    $('printBox').hidden = step !== 'form';
+    $('printThanks').hidden = step !== 'thanks';
+  };
+  const sendInterest = data => fetch('/api/print-interest', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: room.code, lang: I.lang, ...data }),
+  });
+  $('printBtn').onclick = () => {
+    if (printSent()) return showPrintStep('thanks');
+    // contar el clic una sola vez por sala (aunque no llene el formulario)
+    if (!sessionStorage.getItem('jadri-print-' + room.code)) {
+      sessionStorage.setItem('jadri-print-' + room.code, 'click');
+      sendInterest({ type: 'click' }).catch(() => {});
+    }
+    $('printErr').textContent = '';
+    showPrintStep('form');
+    $('printEmail').focus();
+  };
+  $('printBack').onclick = $('printDone').onclick = () => showPrintStep('offer');
+  $('printBox').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('printEmail').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $('printErr').textContent = t('print.err.email'); return $('printEmail').focus(); }
+    $('printSend').disabled = true; $('printSend').textContent = t('print.sending');
+    try {
+      const r = await sendInterest({ type: 'form', email, size: $('printSize').value, price: $('printPrice').value, note: $('printNote').value });
+      if (!r.ok) throw new Error(r.status);
+      sessionStorage.setItem('jadri-print-' + room.code, 'sent');
+      showPrintStep('thanks');
+    } catch (err) {
+      $('printErr').textContent = t(String(err.message) === '400' ? 'print.err.email' : 'print.err.send');
+    } finally {
+      $('printSend').disabled = false; $('printSend').textContent = t('print.send');
+    }
+  };
 })();

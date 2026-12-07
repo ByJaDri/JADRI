@@ -210,6 +210,43 @@
         <p id="solvedTime"></p>
         <button id="againBtn" class="primary" data-i18n="again">Nueva partida</button>
         <button id="closeSolved" data-i18n="see">Ver el rompecabezas</button>
+        <button id="printBtn" class="print-offer"><svg class="ri" aria-hidden="true"><use href="icons.svg#ri-printer-line"/></svg> <span data-i18n="print.offer">Llévatelo a casa: ¿lo quieres impreso?</span></button>
+      </div>
+      <!-- Prueba de interés: aún no se vende, solo se pregunta -->
+      <form id="printBox" class="card" hidden novalidate>
+        <h2 data-i18n="print.title">¿Te gustaría tenerlo impreso?</h2>
+        <p class="print-intro" data-i18n="print.intro">Estamos pensando en imprimir esta imagen como rompecabezas de cartón (piezas clásicas) y enviarlo a tu casa. Déjanos tu correo y te avisamos si lo lanzamos. No es una compra.</p>
+        <label class="field"><span data-i18n="print.email">Correo</span>
+          <input id="printEmail" type="email" maxlength="254" autocomplete="email" required placeholder="tu@correo.com" data-i18n-placeholder="print.email.ph">
+        </label>
+        <label class="field"><span data-i18n="print.size">Tamaño</span>
+          <select id="printSize">
+            <option value="252" data-i18n="print.size.252">252 piezas</option>
+            <option value="500" data-i18n="print.size.500" selected>500 piezas</option>
+            <option value="1000" data-i18n="print.size.1000">1000 piezas</option>
+            <option value="unsure" data-i18n="print.size.unsure">Aún no sé</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="print.price">¿Cuánto pagarías con envío incluido? (USD)</span>
+          <select id="printPrice">
+            <option value="lt20" data-i18n="print.price.lt20">Menos de $20</option>
+            <option value="20-30" data-i18n="print.price.20-30" selected>$20 – $30</option>
+            <option value="30-40" data-i18n="print.price.30-40">$30 – $40</option>
+            <option value="gt40" data-i18n="print.price.gt40">Más de $40</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="print.note">Comentarios (opcional)</span>
+          <textarea id="printNote" maxlength="500" rows="2"></textarea>
+        </label>
+        <p class="print-legal" data-i18n="print.legal">Solo usaremos tu correo para avisarte de esto. Puedes pedir que lo borremos escribiendo a [correo eliminado].</p>
+        <p id="printErr" class="print-err"></p>
+        <button id="printSend" type="submit" class="primary" data-i18n="print.send">Avísame</button>
+        <button id="printBack" type="button" data-i18n="print.back">Volver</button>
+      </form>
+      <div id="printThanks" class="card" hidden>
+        <h2 data-i18n="print.thanks">¡Gracias!</h2>
+        <p data-i18n="print.thanks.p">Te escribiremos si lanzamos los rompecabezas impresos.</p>
+        <button id="printDone" type="button" data-i18n="print.back">Volver</button>
       </div>
     </div>
     <div id="toast" hidden></div>
