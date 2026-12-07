@@ -6,8 +6,10 @@
   // Resolución de las piezas (más = más nítidas al hacer zoom). Se ajusta según
   // la cantidad de piezas para no pasarse de memoria con puzzles grandes.
   let S = 2;
-  const TEXTURE_BUDGET = 160e6; // bytes aprox. para todas las piezas
-  const MAX_IMAGE_SIDE = 4096;
+  // En celulares y tablets hay mucha menos memoria para canvas: texturas más chicas
+  const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
+  const TEXTURE_BUDGET = IS_TOUCH ? 60e6 : 160e6; // bytes aprox. para todas las piezas
+  const MAX_IMAGE_SIDE = IS_TOUCH ? 2048 : 4096;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // Giro en pasos de 90°: rot = 0, 1, 2, 3
@@ -500,8 +502,11 @@
     showGhost = false;
     $('ghostBtn').classList.remove('on');
     $('ghostBtn').hidden = room.opts.noGuide || room.opts.noFrame;
-    $('hint').textContent = 'Arrastra piezas · Arrastra el fondo para moverte · Rueda para zoom' +
-      (room.opts.rotate ? ' · Girar: clic derecho, R o doble toque' : '') + ' · 💾 Se guarda sola';
+    $('hint').textContent = IS_TOUCH
+      ? 'Arrastra piezas · Arrastra el fondo para moverte · Pellizca para zoom' +
+        (room.opts.rotate ? ' · Doble toque para girar' : '')
+      : 'Arrastra piezas · Arrastra el fondo para moverte · Rueda para zoom' +
+        (room.opts.rotate ? ' · Girar: clic derecho, R o doble toque' : '') + ' · 💾 Se guarda sola';
     resize(); fitView(); renderPlayers(); updateProgress();
     $('solved').hidden = true;
     if (st.solvedMs != null) showSolved();
@@ -562,15 +567,36 @@
     cv.height = Math.round(innerHeight * dpr);
     dirty = true;
   }
+  // Espacio libre bajo la barra superior (en celular la barra puede ocupar dos renglones)
+  function viewArea() {
+    const top = Math.round($('hud').getBoundingClientRect().bottom) + 8;
+    return { top, w: innerWidth, h: Math.max(100, innerHeight - top - 30) };
+  }
   function fitView() {
-    const top = 70;
-    view.fit = Math.min(innerWidth / room.world.w, (innerHeight - top - 30) / room.world.h);
+    const a = viewArea();
+    view.fit = Math.min(a.w / room.world.w, a.h / room.world.h);
     view.scale = view.fit;
-    view.ox = (innerWidth - room.world.w * view.scale) / 2;
-    view.oy = top + (innerHeight - top - 30 - room.world.h * view.scale) / 2;
+    view.ox = (a.w - room.world.w * view.scale) / 2;
+    view.oy = a.top + (a.h - room.world.h * view.scale) / 2;
+    lastW = innerWidth; lastH = innerHeight;
     dirty = true;
   }
-  addEventListener('resize', () => { if (room) { resize(); fitView(); } });
+  // Al cambiar el tamaño (girar el celular, aparecer la barra del navegador) se conserva
+  // el zoom y lo que estaba en el centro, en vez de volver a la vista completa.
+  let lastW = innerWidth, lastH = innerHeight;
+  addEventListener('resize', () => {
+    if (!room) return;
+    const cx = (lastW / 2 - view.ox) / view.scale, cy = (lastH / 2 - view.oy) / view.scale;
+    const rel = view.scale / view.fit;
+    resize();
+    const a = viewArea();
+    view.fit = Math.min(a.w / room.world.w, a.h / room.world.h);
+    view.scale = view.fit * rel;
+    view.ox = innerWidth / 2 - cx * view.scale;
+    view.oy = innerHeight / 2 - cy * view.scale;
+    lastW = innerWidth; lastH = innerHeight;
+    dirty = true;
+  });
 
   function toWorld(e) {
     const r = cv.getBoundingClientRect();
@@ -719,11 +745,42 @@
   });
   let lastHover = null;
 
+  // ---- Varios dedos: pellizcar para zoom (y mover la vista con dos dedos) ----
+  const touches = new Map(); // pointerId -> {x, y}
+  let pinch = null;
+  const pinchInfo = () => {
+    const [a, b] = [...touches.values()];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+  };
+  function startPinch() {
+    if (drag) endPointer(null); // soltar la pieza que se estaba arrastrando
+    pan = null;
+    const r = cv.getBoundingClientRect(), i = pinchInfo();
+    pinch = { d0: i.d, s0: view.scale, mx0: i.mx - r.left, my0: i.my - r.top, ox0: view.ox, oy0: view.oy };
+  }
+  function movePinch() {
+    const r = cv.getBoundingClientRect(), i = pinchInfo();
+    const maxScale = Math.max(view.fit * 5, 180 / room.s);
+    const ns = clamp(pinch.s0 * i.d / pinch.d0, view.fit * 0.6, maxScale);
+    // El punto del mundo que estaba bajo los dedos al empezar sigue bajo los dedos
+    const wx = (pinch.mx0 - pinch.ox0) / pinch.s0, wy = (pinch.my0 - pinch.oy0) / pinch.s0;
+    view.scale = ns;
+    view.ox = (i.mx - r.left) - wx * ns;
+    view.oy = (i.my - r.top) - wy * ns;
+    dirty = true;
+  }
+
+  const capture = e => { try { cv.setPointerCapture(e.pointerId); } catch {} };
   cv.addEventListener('pointerdown', e => {
     if (!room || e.button !== 0) return;
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) { capture(e); return startPinch(); }
+      if (touches.size > 2 || pinch) return;
+    }
     const [wx, wy] = toWorld(e);
     const p = pieceAt(wx, wy);
-    cv.setPointerCapture(e.pointerId);
+    capture(e);
     if (p) {
       const by = locks.get(p.g);
       if (by && by !== myId) {
@@ -751,6 +808,8 @@
 
   cv.addEventListener('pointermove', e => {
     if (!room) return;
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) { if (touches.size >= 2) movePinch(); return; }
     const [wx, wy] = toWorld(e);
     const now = performance.now();
     if (drag) {
@@ -795,8 +854,17 @@
     }
     if (pan) { pan = null; cv.style.cursor = 'default'; }
   }
-  cv.addEventListener('pointerup', endPointer);
-  cv.addEventListener('pointercancel', () => endPointer(null));
+  function liftPointer(e, cancelled) {
+    touches.delete(e.pointerId);
+    if (pinch) {
+      // Al terminar el pellizco no se empieza nada nuevo hasta levantar todos los dedos
+      if (touches.size === 0) pinch = null;
+      return;
+    }
+    endPointer(cancelled ? null : e);
+  }
+  cv.addEventListener('pointerup', e => liftPointer(e, false));
+  cv.addEventListener('pointercancel', e => liftPointer(e, true));
 
   cv.addEventListener('wheel', e => {
     if (!room) return;
@@ -814,8 +882,22 @@
   }, { passive: false });
 
   // ---------------- Botones del HUD ----------------
+  // En celulares abre el menú de compartir del sistema (WhatsApp, Messenger…); en computadora copia el enlace
+  const CAN_SHARE = IS_TOUCH && typeof navigator.share === 'function';
+  if (CAN_SHARE) {
+    $('copyBtn').title = 'Compartir enlace para invitar';
+    $('copyBtn').querySelector('.lbl').textContent = ' Invitar';
+  }
   $('copyBtn').onclick = async () => {
     const link = location.origin + '/?sala=' + room.code;
+    if (CAN_SHARE) {
+      try {
+        await navigator.share({ title: 'JADRI Puzzles', text: '¡Ven a armar un rompecabezas conmigo! Sala ' + room.code, url: link });
+        return;
+      } catch (e) {
+        if (e.name === 'AbortError') return; // cerró el menú sin compartir
+      }
+    }
     try { await navigator.clipboard.writeText(link); toast('Enlace copiado: ' + link); }
     catch { toast(link); }
   };

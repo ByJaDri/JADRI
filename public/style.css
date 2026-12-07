@@ -86,6 +86,8 @@ h1 { margin: 0 0 4px; font-size: 28px; }
 .logo span { display: inline-block; }
 .logo .j { color: var(--green); transform: rotate(-14deg) translateY(2px); }
 .logo .d { color: var(--red); transform: rotate(12deg); }
+.logo { white-space: nowrap; }
+@media (max-width: 420px) { .logo { font-size: 28px; } }
 .logo .logo-sub { font-size: .5em; font-weight: 600; letter-spacing: .2em; color: var(--muted); text-transform: uppercase; margin-left: 4px; }
 h2 { margin: 0 0 12px; font-size: 16px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .sub { margin: 0 0 20px; color: var(--muted); }
@@ -172,5 +174,21 @@ button.icon:hover { color: var(--danger); background: transparent; }
 #solved { position: absolute; inset: 0; display: grid; place-items: center; background: var(--overlay); }
 #solved .card { text-align: center; width: min(380px, 90%); }
 #solved button { margin: 6px; }
+/* Celulares y tablets */
+#game { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (max-width: 700px) {
+  #hud { top: 6px; left: 6px; right: 6px; gap: 6px 8px; padding: 6px 8px; font-size: 13px; }
+  #hud button { padding: 5px 9px; font-size: 15px; }
+  #hud .lbl { display: none; }
+  .room b { margin: 0 4px; }
+  .progress { width: 80px; flex: 1; }
+  #players { order: 10; flex-basis: 100%; gap: 4px; }
+  #players:empty { display: none; }
+  .chip { font-size: 12px; padding: 2px 8px 2px 5px; }
+  #hint { left: 8px; right: 70px; transform: none; white-space: normal; text-align: center; border-radius: 10px; }
+  #game #toast { top: auto; bottom: 70px; max-width: 90%; text-align: center; }
+  #gearBtn { width: 42px; height: 42px; font-size: 19px; }
+}
 #toast { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); background: var(--btn); padding: 8px 16px;
   border-radius: 8px; font-size: 14px; box-shadow: 0 6px 20px var(--shadow); }
