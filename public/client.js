@@ -646,6 +646,17 @@
   renderLangUI();
 
   // ---------------- Red ----------------
+  // El administrador borró la sala: volver al inicio con un aviso
+  socket.on('roomClosed', () => {
+    if (room) { saveRecent(loadRecent().filter(g => g.code !== room.code)); }
+    sessionStorage.setItem('jadri-closed', '1');
+    location.href = '/';
+  });
+  if (sessionStorage.getItem('jadri-closed')) {
+    sessionStorage.removeItem('jadri-closed');
+    showErr(t('err.closed'));
+  }
+
   socket.on('errorMsg', m => {
     showErr(typeof m === 'string' ? m : t(m.key, m));
     $('createBtn').disabled = false;

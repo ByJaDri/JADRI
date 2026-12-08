@@ -136,6 +136,7 @@
       'err.combo': 'Esa combinación no genera un rompecabezas válido',
       'err.noRoom': 'No existe una partida con ese código (o expiró)',
       'err.full': 'La sala está llena ({n} jugadores). Intenta más tarde.',
+      'err.closed': 'Esa partida fue eliminada.',
       'err.maxGames': 'Ya tienes {n} partidas sin terminar. Termina una o quítala de "Continuar partida" para crear otra.',
     },
     en: {
@@ -267,6 +268,7 @@
       'err.combo': 'That combination does not make a valid puzzle',
       'err.noRoom': 'There is no game with that code (or it expired)',
       'err.full': 'This room is full ({n} players). Try again later.',
+      'err.closed': 'That game was removed.',
       'err.maxGames': 'You already have {n} unfinished games. Finish one or remove it from "Continue a game" to create another.',
     },
   };

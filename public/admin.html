@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Salas · JADRI Admin</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: dark; --bg: #141b24; --card: #1d2632; --line: #2c3746; --text: #e8edf3; --muted: #8b98a8; --accent: #3ddc97; --danger: #ff4d5e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+    h1 { font-size: 20px; margin: 0 0 16px; }
+    h1 span { color: var(--accent); }
+    input, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+    button { cursor: pointer; }
+    button:hover { border-color: var(--muted); }
+    button.danger { color: var(--danger); }
+    button.danger:hover { border-color: var(--danger); }
+    #login { display: flex; gap: 8px; max-width: 420px; }
+    #login input { flex: 1; }
+    #login[hidden], #panel[hidden] { display: none; }
+    .bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+    .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+    .stat b { display: block; font-size: 20px; }
+    .stat span { color: var(--muted); font-size: 12px; }
+    .bar .right { margin-left: auto; display: flex; gap: 8px; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { color: var(--muted); font-weight: 500; font-size: 12px; }
+    tr:last-child td { border-bottom: 0; }
+    td.code { font-weight: 700; letter-spacing: 1px; }
+    td.code a { color: inherit; }
+    .live { color: var(--accent); font-weight: 600; }
+    .muted { color: var(--muted); }
+    .prog { width: 70px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+    .prog i { display: block; height: 100%; background: var(--accent); }
+    .thumb { max-width: 120px; max-height: 80px; border-radius: 6px; display: block; cursor: zoom-in; }
+    #err { color: var(--danger); min-height: 1.4em; }
+    #big { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: flex; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
+    #big[hidden] { display: none; }
+    #big img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+    @media (max-width: 760px) { .hide-sm { display: none; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1><span>JADRI</span> · Salas</h1>
+  <form id="login" hidden>
+    <input id="key" type="password" placeholder="ADMIN_KEY" autocomplete="current-password" required>
+    <button>Entrar</button>
+  </form>
+  <p id="err"></p>
+  <section id="panel" hidden>
+    <div class="bar">
+      <div class="stat"><b id="sTotal">0</b><span>salas guardadas</span></div>
+      <div class="stat"><b id="sActive">0</b><span>en uso ahora</span></div>
+      <div class="stat"><b id="sPlayers">0</b><span>jugadores conectados</span></div>
+      <div class="right"><button id="reload">Actualizar</button><button id="logout">Salir</button></div>
+    </div>
+    <table>
+      <thead><tr><th>Sala</th><th>Jugadores</th><th>Piezas</th><th>Avance</th><th>Imagen</th><th class="hide-sm">Creada</th><th class="hide-sm">Última actividad</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</main>
+<div id="big" hidden><img alt=""></div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const KEY = 'jadri-admin-key';
+  let key = sessionStorage.getItem(KEY) || '';
+  const SHAPES = { grid: 'Cuadrícula', triangles: 'Triángulos', hex: 'Hexágonos', diamond: 'Rombos', voronoi: 'Cristales' };
+  const IMAGES = { proc: 'Paisaje aleatorio', data: 'Foto subida', gallery: 'Galería' };
+  const fmt = t => t ? new Date(t).toLocaleString('es', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+
+  const api = (url, opts = {}) => fetch(url, { ...opts, headers: { 'X-Admin-Key': key }, cache: 'no-store' });
+
+  function showLogin(msg) {
+    $('panel').hidden = true; $('login').hidden = false; $('err').textContent = msg || ''; $('key').focus();
+  }
+
+  async function load() {
+    $('err').textContent = '';
+    let r;
+    try { r = await api('/api/admin/rooms'); } catch { return void ($('err').textContent = 'No hay conexión con el servidor.'); }
+    if (r.status === 404) { sessionStorage.removeItem(KEY); return showLogin(key ? 'Clave incorrecta (o ADMIN_KEY no está configurada).' : ''); }
+    if (!r.ok) return void ($('err').textContent = 'Error del servidor (' + r.status + ').');
+    const d = await r.json();
+    sessionStorage.setItem(KEY, key);
+    $('login').hidden = true; $('panel').hidden = false;
+    $('sTotal').textContent = d.total; $('sActive').textContent = d.active; $('sPlayers').textContent = d.playersOnline;
+    const tb = $('rows'); tb.innerHTML = '';
+    if (!d.rooms.length) tb.innerHTML = '<tr><td colspan="8" class="muted">No hay salas guardadas.</td></tr>';
+    for (const s of d.rooms) {
+      const tr = document.createElement('tr');
+      const td = (html, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; c.innerHTML = html; tr.append(c); return c; };
+      td(`<a href="/?sala=${s.code}" target="_blank" rel="noopener">${s.code}</a>`, 'code');
+      td(s.players ? `<span class="live">${s.players}${s.cap ? ' / ' + s.cap : ''}</span>` : '<span class="muted">0</span>');
+      td(`${s.pieces} <span class="muted">· ${SHAPES[s.shape] || s.shape}</span>`);
+      td(s.solved ? '<span class="live">Terminado</span>' : `<span class="prog"><i style="width:${s.progress}%"></i></span>${s.progress}%`);
+      const img = td(`<span class="muted">${IMAGES[s.image] || s.image}</span>`);
+      if (s.image === 'data') {
+        const b = document.createElement('button'); b.textContent = 'Ver imagen';
+        b.onclick = async () => {
+          b.disabled = true;
+          const r = await api(`/api/admin/rooms/${s.code}/image`);
+          if (!r.ok) { b.textContent = 'No disponible'; return; }
+          const im = document.createElement('img'); im.className = 'thumb'; im.alt = 'Imagen de ' + s.code;
+          im.src = URL.createObjectURL(await r.blob());
+          im.onclick = () => { $('big').firstElementChild.src = im.src; $('big').hidden = false; };
+          img.replaceChildren(im);
+        };
+        img.append(document.createElement('br'), b);
+      }
+      td(fmt(s.createdAt), 'hide-sm');
+      td(s.players ? '<span class="live">Ahora</span>' : fmt(s.lastActive), 'hide-sm');
+      const del = document.createElement('button'); del.className = 'danger'; del.textContent = 'Borrar';
+      del.onclick = async () => {
+        const who = s.players ? `\n\nHay ${s.players} jugador(es) dentro: saldrán de la partida.` : '';
+        if (!confirm(`¿Borrar la sala ${s.code} para siempre? No se puede deshacer.${who}`)) return;
+        del.disabled = true;
+        const r = await api(`/api/admin/rooms/${s.code}`, { method: 'DELETE' });
+        if (r.ok) tr.remove(); else { del.disabled = false; alert('No se pudo borrar.'); }
+        load();
+      };
+      td('').append(del);
+      tb.append(tr);
+    }
+  }
+
+  $('login').onsubmit = e => { e.preventDefault(); key = $('key').value; load(); };
+  $('reload').onclick = load;
+  $('logout').onclick = () => { sessionStorage.removeItem(KEY); key = ''; $('key').value = ''; showLogin(); };
+  $('big').onclick = () => { $('big').hidden = true; };
+  key ? load() : showLogin();
+})();
+</script>
+</body>
+</html>

@@ -39,6 +39,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.static(path.join(__dirname, 'public')));
+app.get('/admin', (req, res) => res.set('X-Robots-Tag', 'noindex').sendFile(path.join(__dirname, 'public', 'admin.html')));
 
 // ---------------- Prueba de interés: rompecabezas impreso ----------------
 // Cada clic en "¿Lo quieres impreso?" y cada formulario enviado se agrega como una línea JSON.
@@ -77,11 +78,15 @@ app.post('/api/print-interest', express.json({ limit: '4kb' }), (req, res) => {
   });
 });
 
-app.get('/api/print-interest', (req, res) => {
-  const key = String(req.query.key || req.get('x-admin-key') || '');
+// La clave va en el encabezado X-Admin-Key (o ?key=); sin ADMIN_KEY configurada todo esto está apagado
+function isAdmin(req) {
+  const key = String(req.get('x-admin-key') || req.query.key || '');
   const admin = process.env.ADMIN_KEY || '';
-  const same = admin && key.length === admin.length && crypto.timingSafeEqual(Buffer.from(key), Buffer.from(admin));
-  if (!same) return res.status(404).end();
+  return !!admin && key.length === admin.length && crypto.timingSafeEqual(Buffer.from(key), Buffer.from(admin));
+}
+
+app.get('/api/print-interest', (req, res) => {
+  if (!isAdmin(req)) return res.status(404).end();
   let rows = [];
   try { rows = fs.readFileSync(INTEREST_FILE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch {}
   const forms = rows.filter(r => r.type === 'form');
@@ -227,6 +232,7 @@ function playedMs(room, now = Date.now()) {
 function saveRoom(room) {
   clearTimeout(room.saveTimer);
   room.saveTimer = null;
+  if (room.deleted) return;
   const data = {
     v: 2,
     code: room.code, spec: room.spec, opts: room.opts,
@@ -632,6 +638,84 @@ for (const f of fs.readdirSync(ROOMS_DIR)) {
     if (d.owner && d.solvedMs == null) addOwned(d.owner, f.slice(0, -5));
   } catch { /* ignorar */ }
 }
+
+// ---------------- Administración de salas ----------------
+// Página: /admin (pide la clave ADMIN_KEY). Solo datos de las salas, nada de los jugadores.
+const progress = (pieces, groupOf) => {
+  const n = pieces.length;
+  if (n < 2) return 100;
+  return Math.round((n - new Set(pieces.map(groupOf)).size) / (n - 1) * 100);
+};
+
+app.get('/api/admin/rooms', (req, res) => {
+  if (!isAdmin(req)) return res.status(404).end();
+  const list = [];
+  let files = [];
+  try { files = fs.readdirSync(ROOMS_DIR).filter(f => f.endsWith('.json')); } catch {}
+  for (const f of files) {
+    const code = f.slice(0, -5);
+    if (!CODE_RE.test(code)) continue;
+    const live = rooms.get(code);
+    let d = null;
+    if (!live) { try { d = JSON.parse(fs.readFileSync(stateFile(code), 'utf8')); } catch { continue; } }
+    if (d && (d.v !== 2 || !d.spec || !Array.isArray(d.pieces))) continue; // formato antiguo: el juego tampoco la abre
+    const src = live || d;
+    list.push({
+      code,
+      pieces: src.pieces.length,
+      shape: src.spec.shape, edges: src.spec.edges,
+      progress: live ? progress(live.pieces, p => p.g) : progress(d.pieces, p => p[3]),
+      solved: src.solvedMs != null,
+      players: live ? live.players.size : 0,
+      cap: live ? roomCap(live) : null,
+      image: src.image.type,
+      seed: src.image.type === 'proc' ? src.image.seed : undefined,
+      createdAt: src.createdAt || null,
+      lastActive: live && live.players.size ? Date.now() : (d ? d.lastActive : null) || null,
+    });
+  }
+  list.sort((a, b) => (b.players - a.players) || ((b.lastActive || 0) - (a.lastActive || 0)));
+  res.set('Cache-Control', 'no-store').json({
+    total: list.length,
+    active: list.filter(r => r.players > 0).length,
+    playersOnline: list.reduce((n, r) => n + r.players, 0),
+    rooms: list,
+  });
+});
+
+// Imagen subida por los jugadores de una sala
+app.get('/api/admin/rooms/:code/image', (req, res) => {
+  if (!isAdmin(req)) return res.status(404).end();
+  const code = String(req.params.code).toUpperCase();
+  if (!CODE_RE.test(code)) return res.status(404).end();
+  let data;
+  try { data = fs.readFileSync(imageFile(code), 'utf8'); } catch { return res.status(404).end(); }
+  const m = /^data:(image\/[a-z+.-]+);base64,(.*)$/s.exec(data);
+  if (!m) return res.status(404).end();
+  res.set({ 'Content-Type': m[1], 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.send(Buffer.from(m[2], 'base64'));
+});
+
+// Borrar una sala: saca a quien esté dentro y elimina sus archivos
+app.delete('/api/admin/rooms/:code', (req, res) => {
+  if (!isAdmin(req)) return res.status(404).end();
+  const code = String(req.params.code).toUpperCase();
+  if (!CODE_RE.test(code)) return res.status(404).end();
+  const live = rooms.get(code);
+  if (live) {
+    live.deleted = true;
+    clearTimeout(live.saveTimer);
+    rooms.delete(code);
+    io.to(code).emit('roomClosed');
+    io.in(code).disconnectSockets(true);
+  }
+  for (const [o, set] of owned) if (set.has(code)) dropOwned(o, code);
+  const existed = fs.existsSync(stateFile(code));
+  fs.rmSync(stateFile(code), { force: true });
+  fs.rmSync(imageFile(code), { force: true });
+  console.log('Sala borrada desde el panel:', code);
+  res.json({ ok: true, existed: existed || !!live });
+});
 
 // Guardar todo antes de apagar el servidor
 function shutdown() {

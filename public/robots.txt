@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /socket.io/
+Disallow: /admin
+Disallow: /api/
 
 Sitemap: https://jadri.io/sitemap.xml
