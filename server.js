@@ -18,6 +18,12 @@ const MAX_REAL_PIECES = 3300;   // algunas formas generan unas piezas de más
 const COLORS = ['#ff5d73', '#3ddc97', '#4f8bff', '#ffa94d', '#c77dff', '#3fd0e0', '#ff7ad9', '#c3e85b', '#ffd43b', '#a0a8ff'];
 const UNLOAD_MS = 10 * 60 * 1000;            // sacar de memoria salas vacías tras 10 min (siguen en disco)
 const KEEP_MS = 60 * 24 * 60 * 60 * 1000;    // borrar del disco partidas sin jugar en 60 días
+const MAX_PLAYERS = 15;                       // jugadores a la vez en una sala (tope)
+const MIN_PLAYERS = 4;                        // aun en rompecabezas chicos caben al menos 4
+const PIECES_PER_PLAYER = 10;                 // 1 jugador por cada 10 piezas
+const roomCap = room => Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, Math.floor(room.pieces.length / PIECES_PER_PLAYER)));
+const MAX_GAMES = 10;                         // partidas sin terminar que puede tener creadas cada usuario
+const OWNER_RE = /^[A-Za-z0-9-]{8,64}$/;      // id anónimo que genera cada navegador
 const SAVE_DELAY_MS = 1500;                  // agrupar cambios antes de escribir
 // En Railway, al conectar un Volume se define RAILWAY_VOLUME_MOUNT_PATH automáticamente
 const DATA_DIR = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname, 'data');
@@ -155,9 +161,27 @@ function buildRoom(code, spec, opts, image, geo) {
   };
 }
 
-function createRoom(spec, opts, image, geo) {
+// ---------------- Partidas por usuario ----------------
+// dueño -> códigos de sus partidas sin terminar (las terminadas no cuentan)
+const owned = new Map();
+function addOwned(owner, code) {
+  if (!owner) return;
+  if (!owned.has(owner)) owned.set(owner, new Set());
+  owned.get(owner).add(code);
+}
+function dropOwned(owner, code) {
+  const set = owner && owned.get(owner);
+  if (!set) return;
+  set.delete(code);
+  if (!set.size) owned.delete(owner);
+}
+const ownedCount = owner => (owned.get(owner) || { size: 0 }).size;
+
+function createRoom(spec, opts, image, geo, owner) {
   const code = makeCode();
   const room = buildRoom(code, spec, opts, image, geo);
+  room.owner = owner || null;
+  addOwned(room.owner, code);
   const { world, frame, W, H } = room;
   // Repartir piezas por la mesa, fuera del área del marco
   for (const p of room.pieces) {
@@ -185,7 +209,7 @@ function publicState(room, you) {
     locks: Object.fromEntries(room.locks),
     players: [...room.players.values()],
     playedMs: room.playedMs, activeSince: room.activeSince, solvedMs: room.solvedMs,
-    now: Date.now(), you,
+    cap: roomCap(room), now: Date.now(), you,
   };
 }
 
@@ -211,6 +235,7 @@ function saveRoom(room) {
     pieces: room.pieces.map(p => [r1(p.x), r1(p.y), p.rot, p.g]),
     playedMs: playedMs(room), solvedMs: room.solvedMs,
     createdAt: room.createdAt, lastActive: Date.now(),
+    owner: room.owner || null,
   };
   try { writeAtomic(stateFile(room.code), JSON.stringify(data)); }
   catch (e) { console.error('No se pudo guardar la sala', room.code, e.message); }
@@ -237,6 +262,7 @@ function loadRoom(code) {
   room.playedMs = data.playedMs || 0;
   room.solvedMs = data.solvedMs ?? null;
   room.createdAt = data.createdAt;
+  room.owner = data.owner || null;
   room.emptySince = Date.now();
   rooms.set(code, room);
   return room;
@@ -328,6 +354,7 @@ function settleGroups(room, gs, unlock, by) {
   const g0 = room.pieces[0].g;
   if (room.solvedMs == null && room.pieces.every(q => q.g === g0)) {
     room.solvedMs = playedMs(room);
+    dropOwned(room.owner, room.code);
     room.playedMs = room.solvedMs;
     room.activeSince = null;
     io.to(room.code).emit('solved', { solvedMs: room.solvedMs });
@@ -406,6 +433,8 @@ io.on('connection', socket => {
 
   socket.on('create', (data = {}) => {
     if (room) return;
+    const owner = typeof data.owner === 'string' && OWNER_RE.test(data.owner) ? data.owner : null;
+    if (owner && ownedCount(owner) >= MAX_GAMES) return socket.emit('errorMsg', { key: 'err.maxGames', n: MAX_GAMES });
     const { spec, error } = cleanSpec(data.spec);
     if (error) return socket.emit('errorMsg', error);
     const geo = G.generate(spec, { noPaths: true });
@@ -420,14 +449,26 @@ io.on('connection', socket => {
     } else {
       image = { type: 'proc', seed: (img && img.seed) | 0 };
     }
-    enter(createRoom(spec, cleanOpts(data.opts), image, geo), data.name);
+    enter(createRoom(spec, cleanOpts(data.opts), image, geo, owner), data.name);
   });
 
   socket.on('join', ({ code, name } = {}) => {
     if (room) return;
     const r = getRoom(String(code || '').trim().toUpperCase());
     if (!r) return socket.emit('errorMsg', { key: 'err.noRoom' });
+    if (r.players.size >= roomCap(r)) return socket.emit('errorMsg', { key: 'err.full', n: roomCap(r) });
     enter(r, name);
+  });
+
+  // Quitar una partida de "Continuar partida": deja de contar para el límite del dueño
+  // (la sala sigue existiendo para los demás jugadores)
+  socket.on('release', ({ code, owner } = {}) => {
+    if (typeof owner !== 'string' || !OWNER_RE.test(owner)) return;
+    const r = getRoom(String(code || '').trim().toUpperCase());
+    if (!r || r.owner !== owner) return;
+    dropOwned(owner, r.code);
+    r.owner = null;
+    saveRoom(r);
   });
 
   socket.on('grab', ({ id } = {}, ack) => {
@@ -575,6 +616,7 @@ function cleanupDisk() {
     if (rooms.has(code)) continue;
     try {
       if (now - fs.statSync(stateFile(code)).mtimeMs > KEEP_MS) {
+        for (const [o, set] of owned) if (set.has(code)) dropOwned(o, code);
         fs.rmSync(stateFile(code), { force: true });
         fs.rmSync(imageFile(code), { force: true });
       }
@@ -583,6 +625,13 @@ function cleanupDisk() {
 }
 cleanupDisk();
 setInterval(cleanupDisk, 24 * 60 * 60 * 1000);
+for (const f of fs.readdirSync(ROOMS_DIR)) {
+  if (!f.endsWith('.json')) continue;
+  try {
+    const d = JSON.parse(fs.readFileSync(path.join(ROOMS_DIR, f), 'utf8'));
+    if (d.owner && d.solvedMs == null) addOwned(d.owner, f.slice(0, -5));
+  } catch { /* ignorar */ }
+}
 
 // Guardar todo antes de apagar el servidor
 function shutdown() {

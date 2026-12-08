@@ -155,6 +155,14 @@
   // ---- Partidas recientes (guardadas en este navegador) ----
   let pendingJoin = null;
   const RECENT_KEY = 'jadri-recent';
+  // Id anónimo de este navegador: sirve para el límite de partidas por usuario
+  const OWNER_KEY = 'jadri-owner';
+  const ownerId = localStorage.getItem(OWNER_KEY) || (() => {
+    const id = crypto.randomUUID ? crypto.randomUUID()
+      : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(OWNER_KEY, id);
+    return id;
+  })();
   const loadRecent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch { return []; } };
   const saveRecent = list => localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 12)));
 
@@ -165,6 +173,7 @@
     saveRecent(list);
   }
   function forgetGame(code) {
+    socket.emit('release', { code, owner: ownerId });
     saveRecent(loadRecent().filter(g => g.code !== code));
     renderRecent();
   }
@@ -326,7 +335,7 @@
     }
     $('createBtn').disabled = true;
     $('createBtn').textContent = t('preparing');
-    socket.emit('create', { name: getName(), spec: r.spec, opts: MODES[$('mode').value], image });
+    socket.emit('create', { name: getName(), owner: ownerId, spec: r.spec, opts: MODES[$('mode').value], image });
   };
 
   $('joinBtn').onclick = () => {
@@ -563,7 +572,7 @@
       }
       list.append(li);
     }
-    $('playersCount').textContent = all.length;
+    $('playersCount').textContent = room && room.cap ? all.length + '/' + room.cap : all.length;
     placePlayersBox();
   }
   // Debajo de la barra superior y sin tapar la barra de herramientas
@@ -641,7 +650,9 @@
     showErr(typeof m === 'string' ? m : t(m.key, m));
     $('createBtn').disabled = false;
     $('createBtn').textContent = t('create.title');
-    if (pendingJoin) { forgetGame(pendingJoin); pendingJoin = null; }
+    // si la sala ya no existe se quita de la lista; si solo está llena, se conserva
+    if (pendingJoin && m.key === 'err.noRoom') forgetGame(pendingJoin);
+    pendingJoin = null;
   });
 
   // Si se cae la conexión (o se reinicia el servidor), volver a entrar solo
