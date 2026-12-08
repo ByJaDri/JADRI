@@ -111,10 +111,15 @@
           <label class="field"><span data-i18n="img.label">Imagen</span>
             <select id="imgType">
               <option value="proc" data-i18n="img.proc" data-i18n-desc="img.proc.d" data-desc="Se genera un paisaje nuevo y único para cada sala.">Paisaje aleatorio</option>
+              <option value="gallery" data-i18n="img.gallery" data-i18n-desc="img.gallery.d" data-desc="Elige una de nuestras fotos.">Galería de fotos</option>
               <option value="upload" data-i18n="img.upload" data-i18n-desc="img.upload.d" data-desc="Usa una foto tuya. Mientras más detalle y colores tenga, mejor se arma.">Subir mi imagen</option>
             </select>
           </label>
           <p id="imgDesc" class="legend"></p>
+          <div id="galleryRow" hidden>
+            <div id="gallery" class="gallery-grid" role="radiogroup" aria-labelledby="galleryTitle"></div>
+            <p id="galleryTitle" class="legend gallery-title"></p>
+          </div>
           <label class="field" id="fileRow" hidden><span data-i18n="file.label">Archivo</span>
             <input type="file" id="file" accept="image/*">
           </label>

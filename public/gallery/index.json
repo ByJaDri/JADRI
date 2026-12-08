@@ -1,0 +1,11 @@
+[
+  { "id": "g01", "w": 2400, "h": 1600, "es": "Flores moradas", "en": "Purple flowers" },
+  { "id": "g02", "w": 2400, "h": 1600, "es": "Flores naranjas", "en": "Orange blossoms" },
+  { "id": "g03", "w": 2400, "h": 1600, "es": "Adelfas rosas", "en": "Pink oleanders" },
+  { "id": "g04", "w": 2400, "h": 1600, "es": "Lantanas amarillas", "en": "Yellow lantanas" },
+  { "id": "g05", "w": 2400, "h": 1600, "es": "Gran Cañón", "en": "Grand Canyon" },
+  { "id": "g06", "w": 2400, "h": 1600, "es": "El río en el Gran Cañón", "en": "The river in the Grand Canyon" },
+  { "id": "g07", "w": 2400, "h": 1600, "es": "Auto clásico", "en": "Classic car" },
+  { "id": "g08", "w": 2400, "h": 1600, "es": "Cempasúchil", "en": "Marigolds" },
+  { "id": "g09", "w": 2400, "h": 1600, "es": "Sauces y piedra", "en": "Willows and stone" }
+]

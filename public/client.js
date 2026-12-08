@@ -255,7 +255,41 @@
     else { tip.classList.add('bad'); line(t('up.bad', { n: count, max: max(GOOD_PX) })); }
   }
 
-  const currentAspect = () => ($('imgType').value === 'upload' && upload ? upload.aspect : 1.5);
+  // ---- Galería de fotos del sitio ----
+  let gallery = [], galleryPick = null;
+  const galleryItem = () => gallery.find(g => g.id === galleryPick);
+  function renderGallery() {
+    const box = $('gallery');
+    box.replaceChildren();
+    for (const g of gallery) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(g.id === galleryPick));
+      b.title = g[I.lang] || g.es;
+      b.setAttribute('aria-label', b.title);
+      const im = document.createElement('img');
+      im.src = `gallery/${g.id}-t.jpg`; im.alt = ''; im.loading = 'lazy';
+      b.append(im);
+      b.onclick = () => { galleryPick = g.id; renderGallery(); updateGridInfo(); };
+      box.append(b);
+    }
+    const sel = galleryItem();
+    $('galleryTitle').textContent = sel ? sel[I.lang] || sel.es : '';
+  }
+  fetch('gallery/index.json').then(r => r.json()).then(list => {
+    gallery = list;
+    galleryPick = list.length ? list[Math.floor(Math.random() * list.length)].id : null;
+    renderGallery();
+    if ($('imgType').value === 'gallery') updateGridInfo();
+  }).catch(() => {});
+
+  const currentAspect = () => {
+    const type = $('imgType').value;
+    if (type === 'upload' && upload) return upload.aspect;
+    if (type === 'gallery' && galleryItem()) return galleryItem().w / galleryItem().h;
+    return 1.5;
+  };
 
   const MODES = {
     normal: { rotate: false, noGuide: false, noFrame: false },
@@ -311,7 +345,11 @@
 
   for (const id of ['size', 'shape', 'edges', 'mode']) $(id).onchange = updateGridInfo;
   $('customCount').oninput = updateGridInfo;
-  $('imgType').onchange = () => { $('fileRow').hidden = $('imgType').value !== 'upload'; updateGridInfo(); };
+  $('imgType').onchange = () => {
+    $('fileRow').hidden = $('imgType').value !== 'upload';
+    $('galleryRow').hidden = $('imgType').value !== 'gallery';
+    updateGridInfo();
+  };
   $('file').onchange = async () => {
     upload = null;
     const f = $('file').files[0];
@@ -330,6 +368,8 @@
     if ($('imgType').value === 'upload') {
       if (!upload) return showErr(t('err.pickImg'));
       image = { type: 'data', data: upload.data };
+    } else if ($('imgType').value === 'gallery' && galleryPick) {
+      image = { type: 'gallery', id: galleryPick };
     } else {
       image = { type: 'proc', seed: (Math.random() * 2 ** 31) | 0 };
     }
@@ -456,11 +496,12 @@
       const k = Math.min(S, MAX_IMAGE_SIDE / Math.max(W, H));
       return Promise.resolve(drawLandscape(image.seed, Math.round(W * k), Math.round(H * k)));
     }
+    const src = image.type === 'gallery' ? `gallery/${image.id}.jpg` : image.data;
     return new Promise((res, rej) => {
       const im = new Image();
       im.onload = () => res(im);
       im.onerror = rej;
-      im.src = image.data;
+      im.src = src;
     });
   }
 
@@ -637,7 +678,7 @@
   }
   for (const b of document.querySelectorAll('[data-lang]')) b.onclick = () => I.set(b.dataset.lang);
   I.onChange(() => {
-    renderLangUI(); renderThemeUI(); updateGridInfo(); renderRecent();
+    renderLangUI(); renderThemeUI(); updateGridInfo(); renderRecent(); renderGallery();
     if (autoNick && !room) $('name').value = randomNick(); // apodo en el nuevo idioma
     if (room) { renderHint(); renderPlayers(); if (room.solvedMs != null) $('solvedTime').textContent = t('solved.time', { time: fmt(room.solvedMs) }); }
     if (!$('err').textContent) return;

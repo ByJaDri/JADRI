@@ -101,6 +101,11 @@
       td(`${s.pieces} <span class="muted">· ${SHAPES[s.shape] || s.shape}</span>`);
       td(s.solved ? '<span class="live">Terminado</span>' : `<span class="prog"><i style="width:${s.progress}%"></i></span>${s.progress}%`);
       const img = td(`<span class="muted">${IMAGES[s.image] || s.image}</span>`);
+      if (s.image === 'gallery' && s.photo) {
+        const im = document.createElement('img'); im.className = 'thumb'; im.alt = s.photo; im.src = `/gallery/${s.photo}-t.jpg`;
+        im.onclick = () => { $('big').firstElementChild.src = `/gallery/${s.photo}.jpg`; $('big').hidden = false; };
+        img.replaceChildren(im);
+      }
       if (s.image === 'data') {
         const b = document.createElement('button'); b.textContent = 'Ver imagen';
         b.onclick = async () => {

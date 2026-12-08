@@ -100,6 +100,11 @@ app.get('/api/print-interest', (req, res) => {
 });
 
 const rooms = new Map(); // salas cargadas en memoria
+
+// Galería de fotos incluidas en el sitio (public/gallery/index.json)
+let GALLERY = new Set();
+try { GALLERY = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'gallery', 'index.json'), 'utf8')).map(g => g.id)); }
+catch (e) { console.error('No se pudo leer la galería:', e.message); }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r1 = v => Math.round(v * 10) / 10;
 
@@ -236,7 +241,7 @@ function saveRoom(room) {
   const data = {
     v: 2,
     code: room.code, spec: room.spec, opts: room.opts,
-    image: room.image.type === 'proc' ? room.image : { type: 'data' },
+    image: room.image.type === 'data' ? { type: 'data' } : room.image, // la foto subida va en su propio archivo
     // [x, y, giro, grupo] por pieza; la forma se regenera con la receta (spec)
     pieces: room.pieces.map(p => [r1(p.x), r1(p.y), p.rot, p.g]),
     playedMs: playedMs(room), solvedMs: room.solvedMs,
@@ -452,6 +457,8 @@ io.on('connection', socket => {
     if (img && img.type === 'data' && typeof img.data === 'string' &&
         img.data.startsWith('data:image/') && img.data.length < 12e6) {
       image = { type: 'data', data: img.data };
+    } else if (img && img.type === 'gallery' && GALLERY.has(img.id)) {
+      image = { type: 'gallery', id: img.id };
     } else {
       image = { type: 'proc', seed: (img && img.seed) | 0 };
     }
@@ -670,6 +677,7 @@ app.get('/api/admin/rooms', (req, res) => {
       cap: live ? roomCap(live) : null,
       image: src.image.type,
       seed: src.image.type === 'proc' ? src.image.seed : undefined,
+      photo: src.image.type === 'gallery' ? src.image.id : undefined,
       createdAt: src.createdAt || null,
       lastActive: live && live.players.size ? Date.now() : (d ? d.lastActive : null) || null,
     });
