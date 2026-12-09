@@ -350,6 +350,9 @@
     $('galleryRow').hidden = $('imgType').value !== 'gallery';
     updateGridInfo();
   };
+  // al cargar (el navegador puede recordar la última opción elegida)
+  $('fileRow').hidden = $('imgType').value !== 'upload';
+  $('galleryRow').hidden = $('imgType').value !== 'gallery';
   $('file').onchange = async () => {
     upload = null;
     const f = $('file').files[0];
