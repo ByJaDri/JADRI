@@ -59,15 +59,6 @@ Al completar un rompecabezas aparece "Llévatelo a casa: ¿lo quieres impreso?".
 - Las respuestas (y los clics en el botón, aunque no llenen el formulario) se guardan en `print-interest.jsonl` dentro de la carpeta de datos (en Railway, el Volume).
 - Para ver el resumen: define la variable de entorno `ADMIN_KEY` en Railway con una clave larga y abre `https://jadri.io/api/print-interest?key=TU_CLAVE`. Sin `ADMIN_KEY` la página no existe (404).
 
-## Publicar en itch.io
-
-itch.io no puede correr el servidor, así que la página de itch muestra jadri.io dentro de un iframe: todos juegan en el mismo servidor.
-
-1. Comprime `itch/index.html` en un `.zip` (en PowerShell: `Compress-Archive itch\index.html itch\jadri-itch.zip -Force`).
-2. En itch.io: Kind of project **HTML**, sube el `.zip` y marca **This file will be played in the browser**.
-3. Tamaño de la ventana 1280 × 800, con **Fullscreen button** y **Mobile friendly** activados.
-
-Dentro de itch, el nombre y las partidas recientes se guardan aparte de los de jadri.io (los navegadores separan los datos de las páginas incrustadas).
 
 ## Partidas guardadas
 
